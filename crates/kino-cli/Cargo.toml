@@ -16,3 +16,5 @@ kino-lexer-parser.workspace = true
 kino-typecheck.workspace = true
 kino-dag.workspace = true
 kino-publish.workspace = true
+kino-fmt.workspace = true
+kino-previz.workspace = true

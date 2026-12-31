@@ -4,30 +4,38 @@
 
 KINO mengubah sumber mentah apa pun — rekaman amatir, pertunjukan panjang seperti wayang kulit, artikel berita + gambar pendukung, hingga cerita rakyat/novel — menjadi representasi sinematik deklaratif (`.kino`) yang diverifikasi di CPU sebelum menyentuh GPU *worker*.
 
-## Fitur Fase 1 (Tersedia Sekarang)
+## Fitur Fase 1 & Fase 2 (Tersedia Sekarang)
 
 - **`kino-diagnostic`** — Skema diagnostik JSON terstruktur (`E_CONTINUITY_MISMATCH`, `E_INVALID_TIMELINE_RANGE`, `E_TIMELINE_OVERLAP`, `E_INVALID_PHYSICAL_UNIT`, dll.) untuk *self-healing loop* agen AI.
 - **`kino-lexer-parser`** — Lexer & recursive-descent parser untuk grammar KINO (`film`, `episode`, `canon`, `localization`, `master_targets`, `source`, `dramaturgy`, `adapt_window`, `sequence`, `shot`, `state`, `transition`, `import`, `export state`) dengan `Span` baris/kolom akurat dan *arena AST*.
 - **`kino-typecheck`** — Validasi satuan fisik (`mm`, `ms`, `s`, `fps`, `K`, `EV`, `LUFS`, `dBTP`, `f/`, `m`, `cm`, `deg`, `m/s`, `kHz`), solver *timeline* (rentang, *overlap*, *gap*, batas durasi), kontrak `fidelity`, dan pemeriksaan kontinuitas `StateSnapshot` lintas-episode.
-- **`kino-dag`** — Lowering ke DAG deterministik dengan content-addressed SHA-256 hash per node/shot/target (`render_plan.json`) + *Non-Destructive Edit Ledger*.
+- **`kino-dag`** — Lowering ke DAG deterministik dengan content-addressed SHA-256 hash per node/shot/target (`render_plan.json`), *Non-Destructive Edit Ledger*, serta mesin **DAG Cache Diff** (`diff_plans`) untuk menghitung *cache hit ratio*.
 - **`kino-publish`** — Verifikasi *strict lockstep* antara `plan_hash` dan manifes artefak hasil GPU *worker* + *Release Ledger*.
-- **`kino-cli`** — Antarmuka baris perintah `kino` (`check`, `plan`, `verify-publish`, `emit-state`).
-- **`python_bridges/`** — Kerangka modul Python untuk 4 lapisan ekosistem (`ingest_engine`, `director_agent`, `neural_renderer`, `growth_agent`).
+- **`kino-fmt`** *(Fase 2)* — Formatter kanonik idempoten untuk menjaga gaya `.kino` tetap konsisten, hemat token LLM, dan tidak mengubah `plan_hash`.
+- **`kino-previz`** *(Fase 2)* — Headless local previz engine yang menghasilkan `previz_manifest.json` (FOV optik & safe-zone `2.39:1` / `16:9` / `9:16`), contact-sheet `storyboard.svg`, dan `previz_player.html` (3D wireframe camera-rig player interaktif).
+- **`kino-cli`** — Antarmuka baris perintah `kino` (`check`, `plan`, `fmt`, `diff`, `previz`, `verify-publish`, `emit-state`).
+- **`python_bridges/`** — Kerangka modul Python (`ingest_engine`, `director_agent`, `previz_engine`, `neural_renderer`, `growth_agent`).
 
 ## Quick Start
 
 ```bash
 # Jalankan seluruh unit & integration tests
-cargo test
+cargo test --workspace
 
 # Cek validitas satu berkas .kino (output JSON untuk AI self-healing loop)
 cargo run -p kino-cli -- check examples/amatir_dramatize.kino --format json
 
-# Cek kontinuitas antar-episode (ep_002 mewarisi ep_001_pembuka.kino_state)
-cargo run -p kino-cli -- check examples/ep_002_sumpah_bima.kino --format json
+# Format kanonik & verifikasi idempotensi
+cargo run -p kino-cli -- fmt examples/ep_002_sumpah_bima.kino
 
 # Hasilkan render_plan.json deterministik dengan Merkle/SHA-256 hash
 cargo run -p kino-cli -- plan examples/ep_002_sumpah_bima.kino --out target/plan.json
+
+# Bandingkan 2 render_plan.json untuk melihat cache hit ratio DAG
+cargo run -p kino-cli -- diff target/plan_v1.json target/plan_v2.json
+
+# Generate local headless previz (manifest + storyboard.svg + interactive 3D previz_player.html)
+cargo run -p kino-cli -- previz examples/ep_002_sumpah_bima.kino --out target/previz
 ```
 
 ## Struktur Workspace
@@ -42,10 +50,13 @@ kino-lang/
 │   ├── kino-typecheck/
 │   ├── kino-dag/
 │   ├── kino-publish/
+│   ├── kino-fmt/
+│   ├── kino-previz/
 │   └── kino-cli/
 ├── python_bridges/
 │   ├── ingest_engine/
 │   ├── director_agent/
+│   ├── previz_engine/
 │   ├── neural_renderer/
 │   └── growth_agent/
 └── examples/

@@ -6,6 +6,8 @@ members = [
     "crates/kino-typecheck",
     "crates/kino-dag",
     "crates/kino-publish",
+    "crates/kino-fmt",
+    "crates/kino-previz",
     "crates/kino-cli",
 ]
 
@@ -26,3 +28,5 @@ kino-lexer-parser = { path = "crates/kino-lexer-parser" }
 kino-typecheck = { path = "crates/kino-typecheck" }
 kino-dag = { path = "crates/kino-dag" }
 kino-publish = { path = "crates/kino-publish" }
+kino-fmt = { path = "crates/kino-fmt" }
+kino-previz = { path = "crates/kino-previz" }

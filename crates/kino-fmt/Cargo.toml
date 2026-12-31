@@ -1,0 +1,13 @@
+[package]
+name = "kino-fmt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kino-diagnostic.workspace = true
+kino-lexer-parser.workspace = true
+
+[dev-dependencies]
+kino-typecheck.workspace = true
+kino-dag.workspace = true
