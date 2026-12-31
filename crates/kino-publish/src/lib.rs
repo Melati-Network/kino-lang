@@ -68,6 +68,28 @@ impl ReleaseLedger {
         std::fs::write(path, json)
     }
 
+    pub fn check_not_duplicate(
+        &self,
+        manifest: &WorkerArtifactManifest,
+        source_file: &str,
+    ) -> Result<(), Diagnostic> {
+        let key = Self::key(&manifest.episode_id, &manifest.target_name);
+        if let Some(existing) = self.entries.get(&key) {
+            if existing.plan_hash == manifest.plan_hash
+                && existing.status == ReleaseStatus::Published
+            {
+                return Err(Diagnostic::error(
+                    codes::E_DUPLICATE_PUBLISH,
+                    Span::new(source_file, 1, 1),
+                    format!("publish.{}.{}", manifest.episode_id, manifest.target_name),
+                    "This exact plan_hash and target has already been published. Update the `.kino` script or skip re-uploading.",
+                )
+                .with_found(&manifest.plan_hash));
+            }
+        }
+        Ok(())
+    }
+
     pub fn record_verified(&mut self, manifest: &WorkerArtifactManifest) {
         let key = Self::key(&manifest.episode_id, &manifest.target_name);
         self.entries.insert(
@@ -82,6 +104,22 @@ impl ReleaseLedger {
                 status: ReleaseStatus::VerifiedQueued,
             },
         );
+    }
+
+    pub fn mark_published(
+        &mut self,
+        episode_id: &str,
+        target_name: &str,
+        platform_post_id: impl Into<String>,
+    ) -> bool {
+        let key = Self::key(episode_id, target_name);
+        if let Some(entry) = self.entries.get_mut(&key) {
+            entry.platform_post_id = Some(platform_post_id.into());
+            entry.status = ReleaseStatus::Published;
+            true
+        } else {
+            false
+        }
     }
 }
 
@@ -204,5 +242,28 @@ film "LockstepFilm" (fps: 24fps) {
         };
         let err = verify_lockstep(&plan, &manifest).expect_err("stale hash must be rejected");
         assert_eq!(err.error_code, codes::E_LOCKSTEP_HASH_MISMATCH);
+    }
+
+    #[test]
+    fn rejects_duplicate_published_plan_hash() {
+        let plan = sample_plan();
+        let target = &plan.targets[0];
+        let manifest = WorkerArtifactManifest {
+            episode_id: plan.project_id.clone(),
+            plan_hash: plan.plan_hash.clone(),
+            target_name: target.name.clone(),
+            target_hash: target.target_hash.clone(),
+            artifact_path: "out/lockstep_9x16.mp4".into(),
+            artifact_sha256: "deadbeef".into(),
+            language: Some("en-US".into()),
+        };
+        let mut ledger = ReleaseLedger::default();
+        ledger.record_verified(&manifest);
+        assert!(ledger.mark_published(&manifest.episode_id, &manifest.target_name, "yt_post_99"));
+
+        let err = ledger
+            .check_not_duplicate(&manifest, "lockstep.kino")
+            .expect_err("duplicate published plan_hash must be rejected");
+        assert_eq!(err.error_code, codes::E_DUPLICATE_PUBLISH);
     }
 }

@@ -490,6 +490,16 @@ fn cmd_verify_publish(
             if let Some(lp) = ledger_path {
                 match ReleaseLedger::load_or_default(lp) {
                     Ok(mut ledger) => {
+                        if let Err(diag) = ledger.check_not_duplicate(&manifest, &plan.source_file) {
+                            emit_report(
+                                &DiagnosticReport::from_diagnostics(
+                                    manifest_path.display().to_string(),
+                                    vec![diag],
+                                ),
+                                format,
+                            );
+                            return ExitCode::FAILURE;
+                        }
                         ledger.record_verified(&manifest);
                         if let Err(err) = ledger.save(lp) {
                             eprintln!("Failed to save release ledger '{}': {err}", lp.display());

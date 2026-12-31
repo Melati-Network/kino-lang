@@ -1,32 +1,33 @@
-"""KINO Growth Agent — Cultural localization glossary and release queue contract."""
+"""KINO Growth Agent — Cultural localization, safe-zone captions, lockstep release queue, and retention telemetry."""
 
-from dataclasses import dataclass, asdict, field
-import json
-from pathlib import Path
+from .localization import (
+    AudioComplianceReport,
+    DEFAULT_CULTURAL_GLOSSARY,
+    annotate_with_glossary,
+    check_audio_mastering_compliance,
+    generate_safe_zone_ass_captions,
+    generate_srt_captions,
+)
+from .pipeline import (
+    DirectorFeedback,
+    ReleaseQueueItem,
+    RetentionTelemetry,
+    analyze_retention_telemetry,
+    verify_and_enqueue_release,
+    write_release_queue,
+)
 
-
-DEFAULT_CULTURAL_GLOSSARY: dict[str, str] = {
-    "Bharatayuddha": "The Great War of the Bharatas (Bharatayuddha)",
-    "Gada Rujakpala": "Rujakpala Mace (Bima's sacred iron club)",
-    "Pathet Sanga": "Pathet Sanga (midnight gamelan dramatic mode)",
-    "Kepyak": "Kepyak (metal percussion cues for battle rhythm)",
-    "Cempurit": "Cempurit (shadow puppet horn support rods)",
-}
-
-
-@dataclass
-class ReleaseQueueItem:
-    episode_id: str
-    plan_hash: str
-    target_name: str
-    artifact_path: str
-    title_en: str
-    language: str = "en-US"
-    tags: list[str] = field(default_factory=list)
-
-
-def write_release_queue(items: list[ReleaseQueueItem], path: str | Path) -> None:
-    out = Path(path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    payload = [asdict(i) for i in items]
-    out.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+__all__ = [
+    "DEFAULT_CULTURAL_GLOSSARY",
+    "AudioComplianceReport",
+    "annotate_with_glossary",
+    "check_audio_mastering_compliance",
+    "generate_srt_captions",
+    "generate_safe_zone_ass_captions",
+    "ReleaseQueueItem",
+    "RetentionTelemetry",
+    "DirectorFeedback",
+    "verify_and_enqueue_release",
+    "write_release_queue",
+    "analyze_retention_telemetry",
+]

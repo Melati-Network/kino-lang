@@ -16,6 +16,7 @@ pub mod codes {
     pub const E_MISSING_STATE_FILE: &str = "E_MISSING_STATE_FILE";
     pub const E_INVALID_STATE_FILE: &str = "E_INVALID_STATE_FILE";
     pub const E_LOCKSTEP_HASH_MISMATCH: &str = "E_LOCKSTEP_HASH_MISMATCH";
+    pub const E_DUPLICATE_PUBLISH: &str = "E_DUPLICATE_PUBLISH";
 }
 
 /// Source location span (1-indexed line and column).

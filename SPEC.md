@@ -89,7 +89,7 @@ Modul `kino-publish` memverifikasi kecocokan `plan_hash`, target rasio, dan baha
 
 ## 7. Ekosistem 7 Lapisan & Peta Jalan
 
-1. **Fase 1 (Selesai di rilis ini):** Core Compiler Rust (`kino-lexer-parser`, `kino-typecheck`, `kino-diagnostic`, `kino-dag`, `kino-publish`, `kino-cli`), contoh `.kino` lintas domain, dan kerangka `python_bridges/`.
-2. **Fase 2:** Headless 3D *previz* lokal untuk validasi *cut* & *framing* `9:16` / `2.39:1`.
-3. **Fase 3:** Universal Ingest (wayang, rekaman amatir, editorial, literatur) + *Director Agent* dengan *self-healing loop* berbasis `kino check --format json`.
-4. **Fase 4:** Remote GPU *scale-to-zero worker* (OpenUSD / 3DGS / neural relighting / lip-sync) + *release manifest* ke kanal distribusi resmi.
+1. **Fase 1 (Selesai):** Core Compiler Rust (`kino-lexer-parser`, `kino-typecheck`, `kino-diagnostic`, `kino-dag`, `kino-publish`, `kino-cli`), contoh `.kino` lintas domain, dan kontrak awal `python_bridges/`.
+2. **Fase 2 (Selesai):** Canonical formatter (`kino-fmt`), DAG Cache Diff (`kino diff`), dan headless local previz (`kino-previz`: `previz_manifest.json`, `storyboard.svg`, `previz_player.html`) untuk validasi *cut* & *framing* `9:16` / `2.39:1`.
+3. **Fase 3 (Selesai):** Universal Ingest (`ingest_engine`: wayang + HITL override, amatir + SRT, editorial fact-lock, literatur/folklor, *pattern-only*) + *Director Agent* (`synthesizer.py` + `DiagnosticAutoHealer` *self-healing loop*).
+4. **Fase 4 (Selesai):** Remote GPU *scale-to-zero* scheduler + `ContentAddressedStore`, backend hibrida OpenUSD (`.usda`) / neural shader / lip-sync / ACEScg, glosarium lokalisasi + caption *safe-zone* `.ass`/`.srt`, *strict lockstep* `release_queue.json`, dan *retention telemetry feedback loop*.
