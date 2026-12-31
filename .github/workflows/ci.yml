@@ -6,9 +6,17 @@ on:
   pull_request:
 
 jobs:
-  rust-workspace:
+  rust-and-python:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --workspace
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+      - name: Install pytest
+        run: pip install pytest
+      - name: Run Python bridge Phase 3 tests
+        run: pytest python_bridges/tests -v

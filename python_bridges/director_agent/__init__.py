@@ -1,4 +1,4 @@
-"""KINO Director Agent — Self-healing compiler verification loop invoking `kino check --format json`."""
+"""KINO Director Agent — Dramaturgy synthesis, self-healing compiler loop, and end-to-end orchestration."""
 
 from dataclasses import dataclass
 import json
@@ -41,7 +41,7 @@ def self_healing_loop(
     max_attempts: int = 5,
     kino_bin: str = "kino",
 ) -> CompilerCheckResult:
-    """Iteratively validate `.kino` source and feed JSON diagnostics to an AI patch function."""
+    """Iteratively validate `.kino` source and feed JSON diagnostics to a patch function."""
     path = Path(kino_file)
     last_result = run_kino_check(path, kino_bin=kino_bin)
     for _ in range(max_attempts):
@@ -52,3 +52,28 @@ def self_healing_loop(
         path.write_text(patched_src, encoding="utf-8")
         last_result = run_kino_check(path, kino_bin=kino_bin)
     return last_result
+
+
+from .synthesizer import DirectorOptions, synthesize_kino  # noqa: E402
+from .healer import (  # noqa: E402
+    DiagnosticAutoHealer,
+    DirectPipelineResult,
+    HealReport,
+    RepairAction,
+    direct_and_compile,
+    heal_kino_file,
+)
+
+__all__ = [
+    "CompilerCheckResult",
+    "DirectorOptions",
+    "DiagnosticAutoHealer",
+    "DirectPipelineResult",
+    "HealReport",
+    "RepairAction",
+    "run_kino_check",
+    "self_healing_loop",
+    "synthesize_kino",
+    "heal_kino_file",
+    "direct_and_compile",
+]
