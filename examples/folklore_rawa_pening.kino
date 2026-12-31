@@ -1,0 +1,21 @@
+// Literary / Folklore Adaptation Mode: Public-domain Indonesian folklore -> 2.39:1 cinema pilot
+film "Legenda_Rawa_Pening_Ep01" (format: 2.39:1, fps: 24fps, color: ACEScg) {
+    source Book = ingest_literary("cerita_rakyat_rawa_pening.md") {
+        mode: Folklore_Reimagine,
+        provenance: Public_Domain_Folklore,
+        chapter_range: "act_1..act_2",
+        target_duration: 110s
+    }
+
+    canon Assets from "folklore_canon.kino" {
+        lock_entity: [BaruKlinting, DesaPathok],
+        voice_lang: "en-US",
+        captions_lang: "en-US"
+    }
+
+    sequence Arrival [0.0s .. 38.0s] from Book.beats[0] {
+        camera: VirtualRig(lens: 40mm, move: Crane_Down, ease: ease_in_out),
+        lighting: Relight(mood: "humid_dawn_mist", temp: 4800K),
+        score: Ambient_Gamelan_SubBass(-14LUFS)
+    }
+}

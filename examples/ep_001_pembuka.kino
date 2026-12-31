@@ -1,0 +1,35 @@
+import Bharatayuddha_Universe.*
+
+localization Global_Export {
+    source_transcript: "id",
+    voice_mode: Dubbed("en-US", preserve_timbre: true),
+    captions: BurnIn(lang: "en-US", style: "Cinema_Serif_Clean", safe_zone: Mobile_9x16),
+    metadata_lang: "en-US"
+}
+
+master_targets DualRelease {
+    cinema_wide: Target(aspect: 2.39:1, res: 4096x1716, framing: Anamorphic_RuleOfThirds),
+    mobile_short: Target(aspect: 9:16, res: 1080x1920, framing: DynamicSubjectTrack(lead_room: 0.15))
+}
+
+episode Clip_001_Pembuka (target_duration: 90s, fps: 24fps, color: ACEScg) {
+    adapt_window Segment = PentasUtuh.slice(00h10m00s .. 00h12m05s) {
+        compress_pacing: Tight_Cinema(target: 90s, keep_all_dialogue: true)
+    }
+
+    state {
+        armor_state: "Damaged_Cracked",
+        lighting_mood: "Night_Storm",
+        weapon_state: "Gada_Rujakpala_Ready"
+    }
+
+    sequence Opening_Storm [0.0s .. 24.0s] from Segment {
+        lighting: Relight(mood: "night_storm_kurusetra", temp: 4600K),
+        audio: [dialogue_clean(-14LUFS), gamelan_pathet_sanga(-18LUFS)]
+        shot Wide_Battlefield [0.0s .. 8.0s]: camera(24mm, f/4.0, rig: Crane_Slow);
+        shot Bima_Low [8.0s .. 16.0s]: camera(50mm, f/1.8, rig: Dolly_In, height: 0.7m);
+        shot OTS_Vow [16.0s .. 24.0s]: camera(85mm, f/2.0, rig: Shoulder_Sway(0.05));
+    }
+
+    export state -> "ep_001_pembuka.kino_state"
+}

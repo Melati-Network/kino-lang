@@ -1,0 +1,39 @@
+import Bharatayuddha_Universe.*
+import state from "ep_001_pembuka.kino_state" as PrevState
+
+localization Global_Export {
+    source_transcript: "id",
+    voice_mode: Dubbed("en-US", preserve_timbre: true),
+    captions: BurnIn(lang: "en-US", style: "Cinema_Serif_Clean", safe_zone: Mobile_9x16),
+    metadata_lang: "en-US"
+}
+
+master_targets DualRelease {
+    cinema_wide: Target(aspect: 2.39:1, res: 4096x1716, framing: Anamorphic_RuleOfThirds),
+    mobile_short: Target(aspect: 9:16, res: 1080x1920, framing: DynamicSubjectTrack(lead_room: 0.15))
+}
+
+episode Clip_002_Sumpah_Bima (target_duration: 90s, fps: 24fps, color: ACEScg) requires continuity(PrevState) {
+    adapt_window Segment = PentasUtuh.slice(02h14m10s .. 02h16m05s) {
+        compress_pacing: Tight_Cinema(target: 90s, keep_all_dialogue: true)
+    }
+
+    // Explicit continuity transition: storm clears into red dawn
+    transition lighting_mood from "Night_Storm" to "Crimson_Dawn" reason "Time jump to dawn oath"
+
+    state {
+        armor_state: "Damaged_Cracked",
+        lighting_mood: "Crimson_Dawn",
+        weapon_state: "Gada_Rujakpala_Ready"
+    }
+
+    sequence Duel_Coverage [10.0s .. 24.0s] from Segment {
+        lighting: Relight(mood: "crimson_dawn_mist", temp: 3600K),
+        audio: [dialogue_clean(-14LUFS), kepyak_impact_sfx]
+        shot Wide_Anchor [0.0s .. 4.0s]: camera(24mm, f/4.0, rig: Crane_Slow);
+        shot Hero_Low [4.0s .. 9.0s]: camera(50mm, f/1.8, rig: Dolly_In, height: 0.7m);
+        shot OTS_Reply [9.0s .. 14.0s]: camera(85mm, f/2.0, rig: Shoulder_Sway(0.05));
+    }
+
+    export state -> "ep_002_sumpah_bima.kino_state"
+}

@@ -1,0 +1,9 @@
+[package]
+name = "kino-lexer-parser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kino-diagnostic.workspace = true
+serde.workspace = true

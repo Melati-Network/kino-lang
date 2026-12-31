@@ -1,0 +1,26 @@
+// Universal Dramatic Mode: Raw amateur phone footage -> cinematic 3-act short
+film "Kejadian_Malam_Itu" (format: 16:9, fps: 24fps, color: ACEScg) {
+    source Raw = ingest_video("rekaman_hp_kejadian.mp4") {
+        mode: Amateur_Footage,
+        extract: [transcript_with_emotion, motion_beats, audio_stems]
+    }
+
+    dramaturgy Plan = ai_script_from(Raw) {
+        arc: ThreeAct_Short(target: 90s),
+        fidelity: Stylized_Cinema,
+        keep_facts: true,
+        hook_at: 0.0s..3.0s
+    }
+
+    sequence Hook [0.0s .. 15.0s] from Plan {
+        camera: VirtualRig(lens: 28mm, stabilization: 0.90, punch_in_on_beat: true),
+        lighting: Relight(mood: "humid_street_sodium", temp: 3400K, preserve_subject_identity: strict),
+        audio: [dialogue_clean(-14LUFS), ambient_rain]
+    }
+
+    sequence Climax [35.0s .. 75.0s] from Plan {
+        camera: VirtualRig(lens: 35mm, stabilization: 0.85, punch_in_on_beat: true),
+        lighting: Relight(mood: "tense_neon_rain", temp: 4800K, preserve_subject_identity: strict),
+        audio: [dialogue_clean(-14LUFS), tension_riser, impact_foley]
+    }
+}

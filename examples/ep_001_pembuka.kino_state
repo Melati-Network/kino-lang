@@ -1,0 +1,9 @@
+{
+  "episode_id": "Clip_001_Pembuka",
+  "armor_state": "Damaged_Cracked",
+  "lighting_mood": "Night_Storm",
+  "timeline_end_ms": 24000,
+  "custom_props": {
+    "weapon_state": "Gada_Rujakpala_Ready"
+  }
+}

@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/kino-diagnostic",
+    "crates/kino-lexer-parser",
+    "crates/kino-typecheck",
+    "crates/kino-dag",
+    "crates/kino-publish",
+    "crates/kino-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+hex = "0.4"
+clap = { version = "4.5", features = ["derive"] }
+
+kino-diagnostic = { path = "crates/kino-diagnostic" }
+kino-lexer-parser = { path = "crates/kino-lexer-parser" }
+kino-typecheck = { path = "crates/kino-typecheck" }
+kino-dag = { path = "crates/kino-dag" }
+kino-publish = { path = "crates/kino-publish" }

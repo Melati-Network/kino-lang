@@ -1,0 +1,18 @@
+[package]
+name = "kino-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "kino"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+serde_json.workspace = true
+kino-diagnostic.workspace = true
+kino-lexer-parser.workspace = true
+kino-typecheck.workspace = true
+kino-dag.workspace = true
+kino-publish.workspace = true

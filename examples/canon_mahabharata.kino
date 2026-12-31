@@ -1,0 +1,11 @@
+// Canon Identity Vault for Mahabharata / Bharatayuddha Serial Adaptation
+canon Bharatayuddha_Universe {
+    style_family: Dark_Myth_Gritty_Fantasy,
+    color_pipeline: ACEScg,
+    lock_entity: [Bima, Arjuna, Dursasana, Kresna],
+    voiceprint_bank: "assets/voiceprints/bharatayuddha_v1.json",
+    material_pins: [Forged_Bronze_v2, Wet_Silk_v1, Kurusetra_Ash_v3],
+    bima_height: 188cm,
+    default_loudness: -14LUFS,
+    default_true_peak: -1.0dBTP
+}

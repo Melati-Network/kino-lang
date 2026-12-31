@@ -1,0 +1,26 @@
+// Script-to-Cinema / Editorial Mode: News article + supporting photos with strict factual lock
+film "Laporan_Investasi_60s" (format: 9:16, fps: 24fps, color: ACEScg) {
+    source Brief = ingest_editorial(
+        article: "artikel_berita.md",
+        images: ["pelabuhan_pagi.jpg", "dokumen_audit.jpg", "wawancara_tokoh.jpg"]
+    ) {
+        mode: Editorial_FactLock,
+        keep_facts: true,
+        target_duration: 75s,
+        narration_lang: "en-US"
+    }
+
+    sequence Opening [0.0s .. 18.0s] from Brief.beats[0] {
+        anchor_image: "pelabuhan_pagi.jpg" {
+            depth_parallax: true,
+            camera: VirtualRig(lens: 35mm, move: SlowPushIn, ease: ease_out)
+        },
+        voiceover: narrate(Brief.hook_en, loudness: -14LUFS)
+    }
+
+    sequence Evidence [18.0s .. 48.0s] from Brief.beats[1] {
+        camera: Macro_Scan(rig: Slider_Horizontal),
+        overlay_policy: Strict_Factual_Label,
+        voiceover: narrate(Brief.evidence_en, loudness: -14LUFS)
+    }
+}
