@@ -1,0 +1,4 @@
+[00:10:00 - 00:10:25] PATHET: Sanga | SPEAKER: Dalang | CUE: Kepyak_Intro | Kabut hitam menyelimuti medan Kurusetra menjelang fajar.
+[00:10:25 - 00:10:55] PATHET: Sanga | SPEAKER: Bima | CUE: Sabetan_Heavy | Selama angkara belum runtuh, Gada Rujakpala tidak akan kembali ke sarungnya!
+[00:10:55 - 00:11:30] PATHET: Sanga | SPEAKER: Dursasana | CUE: Battle_Clash | Jangan besar mulut, Werkudara! Kurawa sudah mengepung barisanmu!
+[00:11:30 - 00:12:05] PATHET: Sanga | SPEAKER: Kresna | CUE: Gamelan_Swell | Ingat sumpahmu, Bima—tahan amarah hingga saat yang tepat.

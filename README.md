@@ -4,7 +4,7 @@
 
 KINO mengubah sumber mentah apa pun — rekaman amatir, pertunjukan panjang seperti wayang kulit, artikel berita + gambar pendukung, hingga cerita rakyat/novel — menjadi representasi sinematik deklaratif (`.kino`) yang diverifikasi di CPU sebelum menyentuh GPU *worker*.
 
-## Fitur Fase 1 & Fase 2 (Tersedia Sekarang)
+## Fitur Fase 1, Fase 2 & Fase 3 (Tersedia Sekarang)
 
 - **`kino-diagnostic`** — Skema diagnostik JSON terstruktur (`E_CONTINUITY_MISMATCH`, `E_INVALID_TIMELINE_RANGE`, `E_TIMELINE_OVERLAP`, `E_INVALID_PHYSICAL_UNIT`, dll.) untuk *self-healing loop* agen AI.
 - **`kino-lexer-parser`** — Lexer & recursive-descent parser untuk grammar KINO (`film`, `episode`, `canon`, `localization`, `master_targets`, `source`, `dramaturgy`, `adapt_window`, `sequence`, `shot`, `state`, `transition`, `import`, `export state`) dengan `Span` baris/kolom akurat dan *arena AST*.
@@ -14,13 +14,14 @@ KINO mengubah sumber mentah apa pun — rekaman amatir, pertunjukan panjang sepe
 - **`kino-fmt`** *(Fase 2)* — Formatter kanonik idempoten untuk menjaga gaya `.kino` tetap konsisten, hemat token LLM, dan tidak mengubah `plan_hash`.
 - **`kino-previz`** *(Fase 2)* — Headless local previz engine yang menghasilkan `previz_manifest.json` (FOV optik & safe-zone `2.39:1` / `16:9` / `9:16`), contact-sheet `storyboard.svg`, dan `previz_player.html` (3D wireframe camera-rig player interaktif).
 - **`kino-cli`** — Antarmuka baris perintah `kino` (`check`, `plan`, `fmt`, `diff`, `previz`, `verify-publish`, `emit-state`).
-- **`python_bridges/`** — Kerangka modul Python (`ingest_engine`, `director_agent`, `previz_engine`, `neural_renderer`, `growth_agent`).
+- **`python_bridges/`** *(Fase 3)* — Ekstraksi universal (`ingest_engine`: amatir + SRT, wayang kulit + HITL override, berita editorial `Editorial_FactLock`, cerita rakyat/literatur, dan *pattern-only* viral pacing) + **Autonomous Director Agent** (`director_agent`: sintesis `.kino` multi-shot + `DiagnosticAutoHealer` *self-healing compiler loop*).
 
 ## Quick Start
 
 ```bash
-# Jalankan seluruh unit & integration tests
+# Jalankan seluruh test Rust + Python bridges
 cargo test --workspace
+pytest python_bridges/tests -v
 
 # Cek validitas satu berkas .kino (output JSON untuk AI self-healing loop)
 cargo run -p kino-cli -- check examples/amatir_dramatize.kino --format json
@@ -36,6 +37,10 @@ cargo run -p kino-cli -- diff target/plan_v1.json target/plan_v2.json
 
 # Generate local headless previz (manifest + storyboard.svg + interactive 3D previz_player.html)
 cargo run -p kino-cli -- previz examples/ep_002_sumpah_bima.kino --out target/previz
+
+# Fase 3: Ingest -> sintesis .kino -> self-heal -> plan -> previz otomatis (contoh cerita rakyat)
+python3 -m python_bridges.director_agent --kino-bin target/debug/kino \
+  folklore --text examples/inputs/cerita_rakyat_rawa_pening.md --name Rawa_Pening_Ep01 --out-dir out/rawa_pening
 ```
 
 ## Struktur Workspace

@@ -1,0 +1,15 @@
+1
+00:00:00,000 --> 00:00:04,500
+Hujan deras banget malam ini, lampu jalanan di tikungan barusan langsung padam!
+
+2
+00:00:08,000 --> 00:00:18,000
+Tunggu, itu sirine dari arah jembatan... air sungai naik cepat sekali ke bibir jalan!
+
+3
+00:00:22,000 --> 00:00:35,000
+Awas mundur! Semua warga di dekat gardu listrik segera evakuasi ke tanah tinggi!
+
+4
+00:00:40,000 --> 00:00:52,000
+Tim relawan sudah tiba membawa perahu karet dan senter sorot, semua berhasil selamat.
