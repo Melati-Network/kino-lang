@@ -141,3 +141,128 @@ fn end_to_end_plan_and_lockstep_publish_flow() {
 
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn phase2_fmt_diff_and_previz_end_to_end() {
+    let tmp = std::env::temp_dir().join("kino_cli_phase2_test");
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+
+    // 1. Test `kino fmt` + `kino fmt --check` idempotency
+    let messy_file = tmp.join("messy.kino");
+    std::fs::write(
+        &messy_file,
+        r#"master_targets Dual{wide:Target(aspect:2.39:1,res:4096x1716),short:Target(aspect:9:16,res:1080x1920)}
+film "Phase2Demo" (format:16:9,fps:24fps,color:ACEScg){
+source Raw=ingest_video("clip.mp4"){mode:Amateur_Footage}
+sequence Duel [0.0s..14.0s] from Raw{
+lighting:Relight(mood:"dawn",temp:4800K),audio:[dialogue_clean(-14LUFS)]
+shot Wide [0.0s..5.0s]: camera(24mm,f/4.0,rig:Crane_Slow);
+shot Low [5.0s..10.0s]: camera(50mm,f/1.8,rig:Dolly_In,height:0.7m);
+shot OTS [10.0s..14.0s]: camera(85mm,f/2.0,rig:Shoulder_Sway(0.05));
+}
+}
+"#,
+    )
+    .unwrap();
+
+    // Before formatting, `--check` must fail
+    let check_before = Command::new(kino_bin())
+        .args(["fmt", "--check", messy_file.to_str().unwrap()])
+        .output()
+        .expect("run fmt --check");
+    assert!(!check_before.status.success());
+
+    // Format in-place
+    let fmt_write = Command::new(kino_bin())
+        .args(["fmt", "--write", messy_file.to_str().unwrap()])
+        .output()
+        .expect("run fmt --write");
+    assert!(fmt_write.status.success());
+
+    // After formatting, `--check` must succeed
+    let check_after = Command::new(kino_bin())
+        .args(["fmt", "--check", messy_file.to_str().unwrap()])
+        .output()
+        .expect("run fmt --check after write");
+    assert!(check_after.status.success());
+
+    // 2. Test `kino diff` between 4800K plan and 3200K lighting-edited plan
+    let plan_v1 = tmp.join("plan_v1.json");
+    let plan_v2 = tmp.join("plan_v2.json");
+    assert!(Command::new(kino_bin())
+        .args([
+            "plan",
+            messy_file.to_str().unwrap(),
+            "--out",
+            plan_v1.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap()
+        .status
+        .success());
+
+    let edited_src = std::fs::read_to_string(&messy_file)
+        .unwrap()
+        .replace("4800K", "3200K");
+    let edited_file = tmp.join("edited.kino");
+    std::fs::write(&edited_file, edited_src).unwrap();
+
+    assert!(Command::new(kino_bin())
+        .args([
+            "plan",
+            edited_file.to_str().unwrap(),
+            "--out",
+            plan_v2.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap()
+        .status
+        .success());
+
+    let diff_out = Command::new(kino_bin())
+        .args([
+            "diff",
+            plan_v1.to_str().unwrap(),
+            plan_v2.to_str().unwrap(),
+            "--format",
+            "json",
+        ])
+        .output()
+        .expect("run kino diff");
+    assert!(diff_out.status.success());
+    let diff_json: serde_json::Value =
+        serde_json::from_str(&String::from_utf8_lossy(&diff_out.stdout)).unwrap();
+    assert_eq!(diff_json["root_changed"], true);
+    assert!(diff_json["reused_count"].as_u64().unwrap() >= 7); // ingest + 3 cameras + 3 audios reused!
+    assert!(diff_json["invalidated_count"].as_u64().unwrap() >= 6); // shaders + composites + master + targets
+
+    // 3. Test `kino previz` from compiled `plan_v1.json`
+    let previz_dir = tmp.join("previz_out");
+    let previz_out = Command::new(kino_bin())
+        .args([
+            "previz",
+            plan_v1.to_str().unwrap(),
+            "--out",
+            previz_dir.to_str().unwrap(),
+            "--format",
+            "json",
+        ])
+        .output()
+        .expect("run kino previz");
+    assert!(previz_out.status.success());
+    let previz_json: serde_json::Value =
+        serde_json::from_str(&String::from_utf8_lossy(&previz_out.stdout)).unwrap();
+    assert_eq!(previz_json["status"], "OK");
+    assert_eq!(previz_json["shots"], 3);
+    assert!(previz_dir.join("previz_manifest.json").exists());
+    assert!(previz_dir.join("storyboard.svg").exists());
+    assert!(previz_dir.join("previz_player.html").exists());
+
+    let svg = std::fs::read_to_string(previz_dir.join("storyboard.svg")).unwrap();
+    assert!(svg.contains("2.39:1"));
+    assert!(svg.contains("9:16"));
+    assert!(svg.contains("Crane_Slow"));
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}

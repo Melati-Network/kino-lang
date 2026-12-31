@@ -569,6 +569,121 @@ pub fn hash_json<T: Serialize>(val: &T) -> String {
     hex::encode(hasher.finalize())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NodeDiffStatus {
+    Reused,
+    Invalidated,
+    Added,
+    Removed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeDiffEntry {
+    pub id: String,
+    pub kind: DagNodeKind,
+    pub status: NodeDiffStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub old_hash: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub new_hash: Option<String>,
+}
+
+/// Cache invalidation summary comparing two `RenderPlan` revisions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlanDiff {
+    pub base_plan_hash: String,
+    pub next_plan_hash: String,
+    pub root_changed: bool,
+    pub reused_count: usize,
+    pub invalidated_count: usize,
+    pub added_count: usize,
+    pub removed_count: usize,
+    pub cache_hit_ratio: f64,
+    pub nodes: Vec<NodeDiffEntry>,
+}
+
+/// Compare two `RenderPlan` manifests to identify reusable cached DAG nodes vs invalidated passes.
+pub fn diff_plans(base: &RenderPlan, next: &RenderPlan) -> PlanDiff {
+    let base_map: BTreeMap<&str, &DagNode> =
+        base.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+    let next_map: BTreeMap<&str, &DagNode> =
+        next.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+
+    let mut entries = Vec::new();
+    let mut reused_count = 0usize;
+    let mut invalidated_count = 0usize;
+    let mut added_count = 0usize;
+    let mut removed_count = 0usize;
+
+    for node in &next.nodes {
+        match base_map.get(node.id.as_str()) {
+            Some(prev) if prev.content_hash == node.content_hash => {
+                reused_count += 1;
+                entries.push(NodeDiffEntry {
+                    id: node.id.clone(),
+                    kind: node.kind,
+                    status: NodeDiffStatus::Reused,
+                    old_hash: Some(prev.content_hash.clone()),
+                    new_hash: Some(node.content_hash.clone()),
+                });
+            }
+            Some(prev) => {
+                invalidated_count += 1;
+                entries.push(NodeDiffEntry {
+                    id: node.id.clone(),
+                    kind: node.kind,
+                    status: NodeDiffStatus::Invalidated,
+                    old_hash: Some(prev.content_hash.clone()),
+                    new_hash: Some(node.content_hash.clone()),
+                });
+            }
+            None => {
+                added_count += 1;
+                entries.push(NodeDiffEntry {
+                    id: node.id.clone(),
+                    kind: node.kind,
+                    status: NodeDiffStatus::Added,
+                    old_hash: None,
+                    new_hash: Some(node.content_hash.clone()),
+                });
+            }
+        }
+    }
+
+    for node in &base.nodes {
+        if !next_map.contains_key(node.id.as_str()) {
+            removed_count += 1;
+            entries.push(NodeDiffEntry {
+                id: node.id.clone(),
+                kind: node.kind,
+                status: NodeDiffStatus::Removed,
+                old_hash: Some(node.content_hash.clone()),
+                new_hash: None,
+            });
+        }
+    }
+
+    let total_next = next.nodes.len();
+    let cache_hit_ratio = if total_next == 0 {
+        1.0
+    } else {
+        reused_count as f64 / total_next as f64
+    };
+
+    PlanDiff {
+        base_plan_hash: base.plan_hash.clone(),
+        next_plan_hash: next.plan_hash.clone(),
+        root_changed: base.plan_hash != next.plan_hash,
+        reused_count,
+        invalidated_count,
+        added_count,
+        removed_count,
+        cache_hit_ratio,
+        nodes: entries,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -661,5 +776,13 @@ film "CacheTest" (format: 16:9, fps: 24fps, color: ACEScg) {{
             p_b.node_by_id("seq:Scene1:composite").unwrap().content_hash
         );
         assert_ne!(p_a.plan_hash, p_b.plan_hash);
+
+        let diff = diff_plans(&p_a, &p_b);
+        assert!(diff.root_changed);
+        assert_eq!(diff.reused_count, 3); // ingest:Raw, seq:Scene1:camera, seq:Scene1:audio
+        assert_eq!(diff.invalidated_count, 4); // shader, composite, master, target
+        assert_eq!(diff.added_count, 0);
+        assert_eq!(diff.removed_count, 0);
+        assert!(diff.cache_hit_ratio > 0.40 && diff.cache_hit_ratio < 0.45);
     }
 }
