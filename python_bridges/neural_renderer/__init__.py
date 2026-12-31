@@ -1,4 +1,4 @@
-"""KINO Neural Renderer — RenderPlan consumer and lockstep WorkerArtifactManifest emitter."""
+"""KINO Neural Renderer — RenderPlan consumer, Content-Addressed Store, OpenUSD Hybrid Backend, and Scale-to-Zero GPU Worker."""
 
 from dataclasses import dataclass, asdict
 import hashlib
@@ -57,3 +57,22 @@ def build_worker_manifest(
         artifact_sha256=digest,
         language=language,
     )
+
+
+from .artifact_store import ContentAddressedStore, StoredNodeArtifact  # noqa: E402
+from .usd_hybrid import OpenUsdHybridBackend, emit_usda_camera_scene  # noqa: E402
+from .worker import BuildResult, ScaleToZeroScheduler, WorkerState  # noqa: E402
+
+__all__ = [
+    "WorkerArtifactManifest",
+    "load_render_plan",
+    "sha256_file",
+    "build_worker_manifest",
+    "ContentAddressedStore",
+    "StoredNodeArtifact",
+    "OpenUsdHybridBackend",
+    "emit_usda_camera_scene",
+    "BuildResult",
+    "ScaleToZeroScheduler",
+    "WorkerState",
+]
