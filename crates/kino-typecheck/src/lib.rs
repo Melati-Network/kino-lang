@@ -2,7 +2,7 @@ use kino_diagnostic::{codes, Diagnostic, Span};
 use kino_lexer_parser::ast::*;
 use kino_lexer_parser::token::{AspectRatio, PhysicalValue, Resolution, UnitKind};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// Serializable continuity snapshot persisted as `.kino_state` between episodes.
@@ -75,6 +75,8 @@ pub struct CheckOptions {
     pub prev_state_override: Option<EpisodeState>,
     /// Require gaps between consecutive sibling shots inside a sequence to be zero.
     pub strict_shot_gaps: bool,
+    /// Fail with `E_MISSING_CANON_FILE` when referenced external canon files or imports cannot be found.
+    pub strict_canon_files: bool,
 }
 
 impl CheckOptions {
@@ -83,6 +85,7 @@ impl CheckOptions {
             base_dir: Some(base_dir.into()),
             prev_state_override: None,
             strict_shot_gaps: true,
+            strict_canon_files: false,
         }
     }
 }
@@ -299,10 +302,19 @@ struct TypeChecker<'a> {
     canon_decls: Vec<CheckedCanon>,
     localization: Option<CheckedLocalization>,
     targets: Vec<CheckedTarget>,
+    visited_canon_files: BTreeSet<PathBuf>,
+    imported_canon_entities: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl<'a> TypeChecker<'a> {
     fn new(ast: &'a SceneAst, opts: &'a CheckOptions) -> Self {
+        let mut visited_canon_files = BTreeSet::new();
+        let current_path = Path::new(&ast.file);
+        if let Ok(canon) = std::fs::canonicalize(current_path) {
+            visited_canon_files.insert(canon);
+        } else {
+            visited_canon_files.insert(current_path.to_path_buf());
+        }
         Self {
             ast,
             opts,
@@ -311,6 +323,8 @@ impl<'a> TypeChecker<'a> {
             canon_decls: Vec::new(),
             localization: None,
             targets: Vec::new(),
+            visited_canon_files,
+            imported_canon_entities: BTreeMap::new(),
         }
     }
 
@@ -323,15 +337,28 @@ impl<'a> TypeChecker<'a> {
         }
 
         // Pass 2: Collect top-level imports, canon, localization, master_targets.
+        let local_canon_names: BTreeSet<String> = self
+            .ast
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                TopLevelItem::Canon(c) => Some(c.name.clone()),
+                _ => None,
+            })
+            .collect();
+
         for item in &self.ast.items {
             match item {
                 TopLevelItem::Import(ImportDecl::State { path, alias, span }) => {
                     self.state_imports
                         .insert(alias.clone(), (path.clone(), span.clone()));
                 }
+                TopLevelItem::Import(ImportDecl::Module { path, span, .. }) => {
+                    self.resolve_module_import(path, span, &local_canon_names);
+                }
                 TopLevelItem::Canon(c) => {
                     self.check_prop_list(&c.props);
-                    self.canon_decls.push(self.lower_canon(c));
+                    self.process_canon_decl(c);
                 }
                 TopLevelItem::Localization(loc) => {
                     self.check_prop_list(&loc.props);
@@ -548,7 +575,7 @@ impl<'a> TypeChecker<'a> {
                 }
                 StmtKind::Canon(c) => {
                     self.check_prop_list(&c.props);
-                    self.canon_decls.push(self.lower_canon(c));
+                    self.process_canon_decl(c);
                 }
                 StmtKind::Sequence(seq) => {
                     raw_sequences.push(seq.clone());
@@ -1270,6 +1297,270 @@ impl<'a> TypeChecker<'a> {
         }
     }
 
+    fn merge_canon_decl(&mut self, canon: CheckedCanon) {
+        if let Some(existing) = self.canon_decls.iter_mut().find(|c| c.name == canon.name) {
+            *existing = canon;
+        } else {
+            self.canon_decls.push(canon);
+        }
+    }
+
+    fn extract_entity_list(ast: &SceneAst, props: &[Prop]) -> Vec<(String, Span)> {
+        let mut out = Vec::new();
+        for p in props {
+            if p.key != "lock_entity" {
+                continue;
+            }
+            let expr = ast.expr(p.value);
+            match &expr.kind {
+                ExprKind::Array(elems) => {
+                    for &el in elems {
+                        let e = ast.expr(el);
+                        match &e.kind {
+                            ExprKind::Ident(s) | ExprKind::StringLit(s) => {
+                                out.push((s.clone(), e.span.clone()));
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                ExprKind::Ident(s) | ExprKind::StringLit(s) => {
+                    out.push((s.clone(), expr.span.clone()));
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
+    fn resolve_module_import(
+        &mut self,
+        path: &[String],
+        span: &Span,
+        local_canon_names: &BTreeSet<String>,
+    ) {
+        let Some(target_name) = path.last().or_else(|| path.first()) else {
+            return;
+        };
+        if local_canon_names.contains(target_name) {
+            return;
+        }
+        let search_dir = self.opts.base_dir.clone().or_else(|| {
+            Path::new(&self.ast.file)
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .map(Path::to_path_buf)
+        });
+
+        let mut found = false;
+        if let Some(dir) = search_dir {
+            if let Ok(read_dir) = std::fs::read_dir(&dir) {
+                let mut candidates: Vec<PathBuf> = read_dir
+                    .filter_map(|e| e.ok().map(|e| e.path()))
+                    .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("kino"))
+                    .collect();
+                candidates.sort();
+
+                for candidate in candidates {
+                    let canon_key =
+                        std::fs::canonicalize(&candidate).unwrap_or_else(|_| candidate.clone());
+                    if self.visited_canon_files.contains(&canon_key) {
+                        continue;
+                    }
+                    let Ok(raw) = std::fs::read_to_string(&candidate) else {
+                        continue;
+                    };
+                    let Ok(ext_ast) =
+                        kino_lexer_parser::parse_source(candidate.display().to_string(), &raw)
+                    else {
+                        continue;
+                    };
+                    for ext_item in &ext_ast.items {
+                        if let TopLevelItem::Canon(ext_c) = ext_item {
+                            if ext_c.name == *target_name {
+                                let entities: BTreeSet<String> =
+                                    Self::extract_entity_list(&ext_ast, &ext_c.props)
+                                        .into_iter()
+                                        .map(|(n, _)| n)
+                                        .collect();
+                                let mut props = BTreeMap::new();
+                                for p in &ext_c.props {
+                                    props.insert(
+                                        p.key.clone(),
+                                        Self::format_expr_in(&ext_ast, p.value),
+                                    );
+                                }
+                                let checked = CheckedCanon {
+                                    name: ext_c.name.clone(),
+                                    from_path: Some(candidate.display().to_string()),
+                                    props,
+                                };
+                                self.imported_canon_entities
+                                    .entry(ext_c.name.clone())
+                                    .or_default()
+                                    .extend(entities);
+                                self.merge_canon_decl(checked);
+                                self.visited_canon_files.insert(canon_key.clone());
+                                found = true;
+                            }
+                        }
+                    }
+                    if found {
+                        break;
+                    }
+                }
+            }
+        }
+
+        if !found && self.opts.strict_canon_files {
+            self.errors.push(
+                Diagnostic::error(
+                    codes::E_MISSING_CANON_FILE,
+                    span.clone(),
+                    format!("import.{target_name}"),
+                    format!(
+                        "Create a sibling `.kino` file declaring `canon {target_name} {{ ... }}` in the project directory."
+                    ),
+                )
+                .with_found(path.join("."))
+                .with_message(format!(
+                    "Could not resolve imported canon `{}` from sibling `.kino` files.",
+                    path.join(".")
+                )),
+            );
+        }
+    }
+
+    fn process_canon_decl(&mut self, c: &CanonDecl) {
+        let local_canon = self.lower_canon(c);
+        self.merge_canon_decl(local_canon);
+
+        let Some(from_path) = c.from_path.clone() else {
+            return;
+        };
+        let full_path = self.resolve_path(&from_path);
+        let owner = format!("canon.{}.from", c.name);
+        let Some((ext_canons, allowed_entities)) =
+            self.load_external_canon_file(&full_path, &from_path, &c.span, &owner)
+        else {
+            return;
+        };
+
+        for ext in ext_canons {
+            self.merge_canon_decl(ext);
+        }
+
+        if !allowed_entities.is_empty() {
+            let requested = Self::extract_entity_list(self.ast, &c.props);
+            let allowed_csv = allowed_entities
+                .iter()
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ");
+            for (entity, entity_span) in requested {
+                if !allowed_entities.contains(&entity) {
+                    self.errors.push(
+                        Diagnostic::error(
+                            codes::E_UNKNOWN_CANON_ENTITY,
+                            entity_span,
+                            format!("canon.{}.lock_entity", c.name),
+                            format!(
+                                "Replace `{entity}` with one of the entities declared in `{from_path}` ({allowed_csv}), or add `{entity}` to that canon file."
+                            ),
+                        )
+                        .with_expected(allowed_csv.clone())
+                        .with_found(entity.clone())
+                        .with_message(format!(
+                            "Entity `{entity}` is not declared in external canon `{from_path}`."
+                        )),
+                    );
+                }
+            }
+        }
+    }
+
+    fn load_external_canon_file(
+        &mut self,
+        full_path: &Path,
+        rel_display: &str,
+        span: &Span,
+        owner: &str,
+    ) -> Option<(Vec<CheckedCanon>, BTreeSet<String>)> {
+        if !full_path.exists() {
+            if self.opts.strict_canon_files {
+                self.errors.push(
+                    Diagnostic::error(
+                        codes::E_MISSING_CANON_FILE,
+                        span.clone(),
+                        owner,
+                        format!(
+                            "Ensure external canon file `{rel_display}` exists relative to the `.kino` script."
+                        ),
+                    )
+                    .with_found(rel_display.to_string())
+                    .with_message(format!("Missing external canon file `{rel_display}`.")),
+                );
+            }
+            return None;
+        }
+
+        let canon_key = std::fs::canonicalize(full_path).unwrap_or_else(|_| full_path.to_path_buf());
+        if self.visited_canon_files.contains(&canon_key) {
+            return None;
+        }
+        self.visited_canon_files.insert(canon_key);
+
+        let raw = match std::fs::read_to_string(full_path) {
+            Ok(s) => s,
+            Err(err) => {
+                self.errors.push(
+                    Diagnostic::error(
+                        codes::E_MISSING_CANON_FILE,
+                        span.clone(),
+                        owner,
+                        format!("Ensure `{rel_display}` is readable."),
+                    )
+                    .with_message(format!("Failed to read canon file `{rel_display}`: {err}")),
+                );
+                return None;
+            }
+        };
+
+        let ext_ast = match kino_lexer_parser::parse_source(full_path.display().to_string(), &raw) {
+            Ok(a) => a,
+            Err(mut parse_errs) => {
+                self.errors.append(&mut parse_errs);
+                return None;
+            }
+        };
+
+        for expr in &ext_ast.exprs {
+            if let ExprKind::Physical(pv) = &expr.kind {
+                self.validate_physical_bounds(pv, "canon.literal", &expr.span);
+            }
+        }
+
+        let mut ext_canons = Vec::new();
+        let mut allowed_entities = BTreeSet::new();
+        for item in &ext_ast.items {
+            if let TopLevelItem::Canon(ext_c) = item {
+                for (ent, _) in Self::extract_entity_list(&ext_ast, &ext_c.props) {
+                    allowed_entities.insert(ent);
+                }
+                let mut props = BTreeMap::new();
+                for p in &ext_c.props {
+                    props.insert(p.key.clone(), Self::format_expr_in(&ext_ast, p.value));
+                }
+                ext_canons.push(CheckedCanon {
+                    name: ext_c.name.clone(),
+                    from_path: Some(rel_display.to_string()),
+                    props,
+                });
+            }
+        }
+        Some((ext_canons, allowed_entities))
+    }
+
     fn props_to_map(&self, props: &[Prop]) -> BTreeMap<String, String> {
         let mut map = BTreeMap::new();
         for p in props {
@@ -1297,7 +1588,11 @@ impl<'a> TypeChecker<'a> {
     }
 
     fn format_expr(&self, id: ExprId) -> String {
-        match &self.ast.expr(id).kind {
+        Self::format_expr_in(self.ast, id)
+    }
+
+    fn format_expr_in(ast: &SceneAst, id: ExprId) -> String {
+        match &ast.expr(id).kind {
             ExprKind::Ident(s) => s.clone(),
             ExprKind::StringLit(s) => s.clone(),
             ExprKind::Bool(b) => b.to_string(),
@@ -1308,38 +1603,46 @@ impl<'a> TypeChecker<'a> {
             ExprKind::Array(elems) => {
                 let inner = elems
                     .iter()
-                    .map(|e| self.format_expr(*e))
+                    .map(|e| Self::format_expr_in(ast, *e))
                     .collect::<Vec<_>>()
                     .join(", ");
                 format!("[{inner}]")
             }
             ExprKind::Range { start, end } => {
-                format!("{}..{}", self.format_expr(*start), self.format_expr(*end))
+                format!(
+                    "{}..{}",
+                    Self::format_expr_in(ast, *start),
+                    Self::format_expr_in(ast, *end)
+                )
             }
             ExprKind::Call { callee, args } => {
                 let inner = args
                     .iter()
                     .map(|a| match &a.name {
-                        Some(n) => format!("{n}: {}", self.format_expr(a.value)),
-                        None => self.format_expr(a.value),
+                        Some(n) => format!("{n}: {}", Self::format_expr_in(ast, a.value)),
+                        None => Self::format_expr_in(ast, a.value),
                     })
                     .collect::<Vec<_>>()
                     .join(", ");
-                format!("{}({inner})", self.format_expr(*callee))
+                format!("{}({inner})", Self::format_expr_in(ast, *callee))
             }
             ExprKind::Member { object, field } => {
-                format!("{}.{field}", self.format_expr(*object))
+                format!("{}.{field}", Self::format_expr_in(ast, *object))
             }
             ExprKind::Index { object, index } => {
-                format!("{}[{}]", self.format_expr(*object), self.format_expr(*index))
+                format!(
+                    "{}[{}]",
+                    Self::format_expr_in(ast, *object),
+                    Self::format_expr_in(ast, *index)
+                )
             }
             ExprKind::BlockValue { base, props } => {
                 let inner = props
                     .iter()
-                    .map(|p| format!("{}: {}", p.key, self.format_expr(p.value)))
+                    .map(|p| format!("{}: {}", p.key, Self::format_expr_in(ast, p.value)))
                     .collect::<Vec<_>>()
                     .join(", ");
-                format!("{} {{ {inner} }}", self.format_expr(*base))
+                format!("{} {{ {inner} }}", Self::format_expr_in(ast, *base))
             }
         }
     }
@@ -1377,6 +1680,7 @@ episode Clip_002 (target_duration: 90s, fps: 24fps) requires continuity(PrevStat
             prev_state_override: Some(prev),
             strict_shot_gaps: true,
             base_dir: None,
+            strict_canon_files: false,
         };
         let errs = check_ast(&ast, &opts).expect_err("should fail continuity");
         assert!(errs
@@ -1414,6 +1718,7 @@ episode Clip_002 (target_duration: 90s, fps: 24fps) requires continuity(PrevStat
             prev_state_override: Some(prev),
             strict_shot_gaps: true,
             base_dir: None,
+            strict_canon_files: false,
         };
         let checked = check_ast(&ast, &opts).expect("transition should satisfy continuity");
         assert_eq!(checked.next_state.armor_state, "Reforged_Gold");
@@ -1484,5 +1789,162 @@ film "News" (format: 9:16, fps: 24fps) {
         assert!(errs
             .iter()
             .any(|e| e.error_code == codes::E_FIDELITY_VIOLATION));
+    }
+
+    #[test]
+    fn resolves_external_canon_file_and_reflects_updates_in_canon_decls() {
+        let dir = std::env::temp_dir().join("kino_typecheck_canon_ok");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let canon_file = dir.join("world_canon.kino");
+        std::fs::write(
+            &canon_file,
+            r#"
+canon WorldVault {
+    style_family: Dark_Myth_Gritty_Fantasy,
+    lock_entity: [BaruKlinting, DesaPathok]
+}
+"#,
+        )
+        .unwrap();
+
+        let src = r#"
+film "Legend" (format: 2.39:1, fps: 24fps) {
+    canon Assets from "world_canon.kino" {
+        lock_entity: [BaruKlinting]
+    }
+    sequence S [0.0s .. 5.0s] {
+        shot A [0.0s .. 5.0s]: camera(35mm, f/2.0);
+    }
+}
+"#;
+        let opts = CheckOptions {
+            base_dir: Some(dir.clone()),
+            prev_state_override: None,
+            strict_shot_gaps: true,
+            strict_canon_files: true,
+        };
+        let ast = parse_source(dir.join("legend.kino").display().to_string(), src).unwrap();
+        let checked_v1 = check_ast(&ast, &opts).expect("valid cross-file canon");
+        assert!(checked_v1.canon_decls.iter().any(|c| c.name == "WorldVault"));
+        let json_v1 = serde_json::to_string(&checked_v1.canon_decls).unwrap();
+
+        // Mutating external canon file must mutate canon_decls (and thus canon_hash in kino-dag)
+        std::fs::write(
+            &canon_file,
+            r#"
+canon WorldVault {
+    style_family: Hollywood_LiveAction,
+    lock_entity: [BaruKlinting, DesaPathok]
+}
+"#,
+        )
+        .unwrap();
+        let checked_v2 = check_ast(&ast, &opts).expect("updated cross-file canon");
+        let json_v2 = serde_json::to_string(&checked_v2.canon_decls).unwrap();
+        assert_ne!(json_v1, json_v2, "external canon changes must propagate into canon_decls");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rejects_unknown_canon_entity() {
+        let dir = std::env::temp_dir().join("kino_typecheck_canon_bad_entity");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        std::fs::write(
+            dir.join("vault.kino"),
+            r#"canon Vault { lock_entity: [Alpha, Beta] }"#,
+        )
+        .unwrap();
+
+        let src = r#"
+film "Bad" (fps: 24fps) {
+    canon Assets from "vault.kino" {
+        lock_entity: [Alpha, UnknownHero]
+    }
+    sequence S [0.0s .. 5.0s] {
+        shot A [0.0s .. 5.0s]: camera(35mm, f/2.0);
+    }
+}
+"#;
+        let ast = parse_source(dir.join("bad.kino").display().to_string(), src).unwrap();
+        let opts = CheckOptions::with_base_dir(&dir);
+        let errs = check_ast(&ast, &opts).expect_err("should reject unknown canon entity");
+        assert!(errs
+            .iter()
+            .any(|e| e.error_code == codes::E_UNKNOWN_CANON_ENTITY));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn strict_canon_reports_missing_file_and_missing_import() {
+        let dir = std::env::temp_dir().join("kino_typecheck_canon_missing");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let src = r#"
+import Missing_Universe.*
+film "Missing" (fps: 24fps) {
+    canon Assets from "does_not_exist.kino" {
+        lock_entity: [Hero]
+    }
+    sequence S [0.0s .. 5.0s] {
+        shot A [0.0s .. 5.0s]: camera(35mm, f/2.0);
+    }
+}
+"#;
+        let ast = parse_source(dir.join("missing.kino").display().to_string(), src).unwrap();
+        let opts = CheckOptions {
+            base_dir: Some(dir.clone()),
+            prev_state_override: None,
+            strict_shot_gaps: true,
+            strict_canon_files: true,
+        };
+        let errs = check_ast(&ast, &opts).expect_err("should emit E_MISSING_CANON_FILE");
+        let missing_count = errs
+            .iter()
+            .filter(|e| e.error_code == codes::E_MISSING_CANON_FILE)
+            .count();
+        assert_eq!(missing_count, 2, "expected missing import and missing canon file errors");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolves_sibling_module_import_for_bharatayuddha() {
+        let examples_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("examples");
+        let src = r#"
+import Bharatayuddha_Universe.*
+film "ImportTest" (fps: 24fps) {
+    sequence S [0.0s .. 5.0s] {
+        shot A [0.0s .. 5.0s]: camera(35mm, f/2.0);
+    }
+}
+"#;
+        let ast = parse_source(
+            examples_dir.join("import_test.kino").display().to_string(),
+            src,
+        )
+        .unwrap();
+        let opts = CheckOptions {
+            base_dir: Some(examples_dir),
+            prev_state_override: None,
+            strict_shot_gaps: true,
+            strict_canon_files: true,
+        };
+        let checked = check_ast(&ast, &opts).expect("sibling canon_mahabharata.kino should resolve");
+        assert!(checked
+            .canon_decls
+            .iter()
+            .any(|c| c.name == "Bharatayuddha_Universe"));
     }
 }

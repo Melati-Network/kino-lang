@@ -1,3 +1,4 @@
+use crate::ast::Comment;
 use crate::token::{AspectRatio, PhysicalValue, Resolution, Token, TokenKind, UnitKind};
 use kino_diagnostic::{codes, Diagnostic, Span};
 
@@ -8,6 +9,7 @@ pub struct Lexer<'a> {
     line: usize,
     col: usize,
     errors: Vec<Diagnostic>,
+    comments: Vec<Comment>,
 }
 
 impl<'a> Lexer<'a> {
@@ -19,10 +21,15 @@ impl<'a> Lexer<'a> {
             line: 1,
             col: 1,
             errors: Vec::new(),
+            comments: Vec::new(),
         }
     }
 
-    pub fn tokenize(mut self) -> Result<Vec<Token>, Vec<Diagnostic>> {
+    pub fn tokenize(self) -> Result<Vec<Token>, Vec<Diagnostic>> {
+        self.tokenize_with_comments().map(|(tokens, _)| tokens)
+    }
+
+    pub fn tokenize_with_comments(mut self) -> Result<(Vec<Token>, Vec<Comment>), Vec<Diagnostic>> {
         let mut tokens = Vec::new();
         loop {
             self.skip_ws_and_comments();
@@ -38,7 +45,7 @@ impl<'a> Lexer<'a> {
             }
         }
         if self.errors.is_empty() {
-            Ok(tokens)
+            Ok((tokens, self.comments))
         } else {
             Err(self.errors)
         }
@@ -79,30 +86,63 @@ impl<'a> Lexer<'a> {
             }
             // Line comment `//`
             if self.peek() == Some(b'/') && self.peek_at(1) == Some(b'/') {
-                while let Some(c) = self.bump() {
+                let start_line = self.line;
+                let start_col = self.col;
+                let mut bytes = Vec::new();
+                let mut end_line = self.line;
+                let mut end_col = self.col;
+                while let Some(c) = self.peek() {
                     if c == b'\n' {
+                        end_line = self.line;
+                        end_col = self.col;
+                        self.bump();
                         break;
                     }
+                    bytes.push(c);
+                    self.bump();
+                    end_line = self.line;
+                    end_col = self.col;
                 }
+                while bytes.last() == Some(&b'\r') {
+                    bytes.pop();
+                }
+                let text = String::from_utf8_lossy(&bytes).into_owned();
+                self.comments.push(Comment {
+                    text,
+                    span: Span::with_end(&self.file, start_line, start_col, end_line, end_col),
+                });
                 continue;
             }
             // Block comment `/* ... */`
             if self.peek() == Some(b'/') && self.peek_at(1) == Some(b'*') {
                 let start_line = self.line;
                 let start_col = self.col;
-                self.bump();
-                self.bump();
+                let mut bytes = Vec::new();
+                bytes.push(self.bump().unwrap());
+                bytes.push(self.bump().unwrap());
                 let mut closed = false;
                 while !self.is_eof() {
                     if self.peek() == Some(b'*') && self.peek_at(1) == Some(b'/') {
-                        self.bump();
-                        self.bump();
+                        bytes.push(self.bump().unwrap());
+                        bytes.push(self.bump().unwrap());
                         closed = true;
                         break;
                     }
-                    self.bump();
+                    bytes.push(self.bump().unwrap());
                 }
-                if !closed {
+                if closed {
+                    let text = String::from_utf8_lossy(&bytes).into_owned();
+                    self.comments.push(Comment {
+                        text,
+                        span: Span::with_end(
+                            &self.file,
+                            start_line,
+                            start_col,
+                            self.line,
+                            self.col,
+                        ),
+                    });
+                } else {
                     self.errors.push(
                         Diagnostic::error(
                             codes::E_LEX_ERROR,

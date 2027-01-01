@@ -179,6 +179,11 @@ python3 -m python_bridges.director_agent --kino-bin ./target/release/kino \
   --images harbor_dawn.jpg audit_document.jpg \
   --name Port_Audit_60s --out-dir out/news
 
+# Amateur clip directly from raw .mp4 (NO SRT required — automatic FFmpeg scene cuts + silence trimming)
+python3 -m python_bridges.director_agent --kino-bin ./target/release/kino \
+  auto_media --video raw_phone_clip.mp4 \
+  --name Raw_Clip_Auto --out-dir out/raw_clip
+
 # Amateur clip + SRT transcript (trims dead air, scores dramatic tension)
 python3 -m python_bridges.director_agent --kino-bin ./target/release/kino \
   amateur --video phone_clip.mp4 \
@@ -195,17 +200,34 @@ python3 -m python_bridges.director_agent --kino-bin ./target/release/kino \
 
 ---
 
-## Step 8: Scale-to-Zero Build & Lockstep Publish Verification
+## Step 8: Render Backends & Lockstep Publish Verification
+
+`python_bridges.neural_renderer` supports **6 pluggable backends** (`stub`, `ffmpeg`, `blender`, `fal`, `veo`, `runway`):
 
 ```bash
-# Execute DAG incrementally using SHA-256 cache (emits OpenUSD .usda + target manifests)
+# 1. Local playable H.264/AAC -14LUFS MP4 master (with optional .ass caption burn-in & keyframes)
 python3 -m python_bridges.neural_renderer build \
   --plan out/rawa_pening/render_plan.json \
   --store .kino_cache \
   --out-dir out/render \
-  --gpu-sku RTX_4090
+  --backend ffmpeg \
+  --captions-ass out/captions.ass
 
-# Verify strict lockstep before publishing (rejects stale or duplicate uploads)
+# 2. Generate Blender 4.x Python script consuming KINO OpenUSD (.usda) camera scenes
+python3 -m python_bridges.neural_renderer build \
+  --plan out/rawa_pening/render_plan.json \
+  --store .kino_cache \
+  --out-dir out/blender \
+  --backend blender --dry-run
+
+# 3. Cloud video APIs (set FAL_KEY, GEMINI_API_KEY, or RUNWAYML_API_SECRET)
+FAL_KEY="your-key" python3 -m python_bridges.neural_renderer build \
+  --plan out/rawa_pening/render_plan.json \
+  --store .kino_cache \
+  --out-dir out/cloud \
+  --backend fal
+
+# 4. Verify strict lockstep before publishing (rejects stale or duplicate uploads)
 ./target/release/kino verify-publish \
   --plan out/rawa_pening/render_plan.json \
   --manifest out/render/Rawa_Pening_Ep01_mobile_short.manifest.json \
@@ -219,3 +241,18 @@ python3 -m python_bridges.neural_renderer build \
 Instead of running CLI commands yourself, connect **Gemini CLI, Antigravity (AGY), Claude Desktop, Claude Code, ChatGPT, or Cursor** to the built-in KINO MCP server.
 
 See **[docs/MCP_SETUP.md](MCP_SETUP.md)** for exact copy-paste setup instructions for every AI platform!
+
+---
+
+## Step 10: VS Code Extension & Live LSP (`kino-lsp`)
+
+1. Build `kino-lsp`:
+   ```bash
+   cargo build --release -p kino-lsp
+   ```
+2. Install the VS Code extension from `editors/vscode-kino/` (see `editors/vscode-kino/README.md`).
+3. Put `target/release/kino-lsp` on your `PATH` (or configure `kino.lsp.path` in VS Code) to get live diagnostics, comment-preserving formatting, autocompletion, and hover docs.
+4. For strict cross-file canon checks in CI, run:
+   ```bash
+   ./target/release/kino check examples/folklore_rawa_pening.kino --strict-canon
+   ```

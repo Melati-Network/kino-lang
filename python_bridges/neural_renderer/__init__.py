@@ -60,6 +60,13 @@ def build_worker_manifest(
 
 
 from .artifact_store import ContentAddressedStore, StoredNodeArtifact  # noqa: E402
+from .backends import (  # noqa: E402
+    BlenderHeadlessBackend,
+    CloudVideoApiBackend,
+    FfmpegCinemaBackend,
+    FfmpegFinisher,
+    create_render_backend,
+)
 from .usd_hybrid import OpenUsdHybridBackend, emit_usda_camera_scene  # noqa: E402
 from .worker import BuildResult, ScaleToZeroScheduler, WorkerState  # noqa: E402
 
@@ -72,6 +79,11 @@ __all__ = [
     "StoredNodeArtifact",
     "OpenUsdHybridBackend",
     "emit_usda_camera_scene",
+    "FfmpegFinisher",
+    "FfmpegCinemaBackend",
+    "BlenderHeadlessBackend",
+    "CloudVideoApiBackend",
+    "create_render_backend",
     "BuildResult",
     "ScaleToZeroScheduler",
     "WorkerState",

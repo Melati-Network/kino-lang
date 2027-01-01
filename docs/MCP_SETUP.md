@@ -184,14 +184,14 @@ Add the same `stdio` entry to `.cursor/mcp.json` (or your IDE's MCP config):
 | Tool | What It Does |
 | :--- | :--- |
 | `kino_language_guide` | Returns KINO syntax cheat sheet, physical units, fidelity modes, and rigs |
-| `kino_direct` | One-shot: raw story/article/SRT/stage/pattern → `.kino` + `render_plan.json` + 3D previz |
-| `kino_check` | Validates inline `.kino` code or file paths with structured JSON diagnostics |
+| `kino_direct` | One-shot: raw `.mp4` (auto FFmpeg scene/silence ingest, no SRT needed), story/article/SRT/stage/pattern → `.kino` + `render_plan.json` + 3D previz |
+| `kino_check` | Validates inline `.kino` code or file paths with structured JSON diagnostics (supports `strict_canon`) |
 | `kino_heal` | Auto-repairs unit, timeline, fidelity, and continuity errors in `.kino` code |
-| `kino_fmt` | Formats `.kino` code canonically without altering its `plan_hash` |
+| `kino_fmt` | Formats `.kino` code canonically while preserving comments and keeping `plan_hash` unchanged |
 | `kino_plan` | Compiles `.kino` into deterministic SHA-256 `render_plan.json` |
 | `kino_diff` | Compares two plans (or two inline scripts) and computes DAG cache hit ratio |
 | `kino_previz` | Builds `previz_manifest.json`, `storyboard.svg`, and interactive 3D `previz_player.html` |
-| `kino_build` | Runs incremental Scale-to-Zero GPU Worker + OpenUSD `.usda` hybrid backend |
+| `kino_build` | Runs incremental Scale-to-Zero Worker + OpenUSD `.usda` + pluggable `backend` (`stub`, `ffmpeg`, `blender`, `fal`, `veo`, `runway`) |
 | `kino_verify_publish` | Enforces lockstep `plan_hash` & duplicate-publish checks before release |
 | `kino_analyze_retention` | Turns retention metrics into hook & cut-pace tuning advice |
 

@@ -1,11 +1,11 @@
-use kino_diagnostic::Diagnostic;
+use kino_diagnostic::{Diagnostic, Span};
 use kino_lexer_parser::ast::*;
 use kino_lexer_parser::parse_source;
 use kino_lexer_parser::token::{PhysicalValue, UnitKind};
 
 /// Format a `.kino` source string into KINO's canonical, minimal-token style.
 ///
-/// Guarantees idempotency (`format_source(format_source(x)) == format_source(x)`)
+/// Guarantees comment preservation, idempotency (`format_source(format_source(x)) == format_source(x)`),
 /// and semantic/hash preservation across `kino-dag`.
 pub fn format_source(file: &str, source: &str) -> Result<String, Vec<Diagnostic>> {
     let ast = parse_source(file, source)?;
@@ -23,6 +23,7 @@ struct Formatter<'a> {
     ast: &'a SceneAst,
     out: String,
     indent: usize,
+    comment_idx: usize,
 }
 
 impl<'a> Formatter<'a> {
@@ -31,12 +32,64 @@ impl<'a> Formatter<'a> {
             ast,
             out: String::new(),
             indent: 0,
+            comment_idx: 0,
         }
     }
 
     fn push_indent(&mut self) {
         for _ in 0..self.indent {
             self.out.push_str("    ");
+        }
+    }
+
+    fn top_level_span(item: &TopLevelItem) -> &Span {
+        match item {
+            TopLevelItem::Import(ImportDecl::Module { span, .. })
+            | TopLevelItem::Import(ImportDecl::State { span, .. }) => span,
+            TopLevelItem::Canon(c) => &c.span,
+            TopLevelItem::Localization(l) => &l.span,
+            TopLevelItem::MasterTargets(m) => &m.span,
+            TopLevelItem::Film(f) => &f.span,
+            TopLevelItem::Episode(e) => &e.span,
+            TopLevelItem::Sequence(s) => &s.span,
+        }
+    }
+
+    fn emit_comments_before(&mut self, line: usize, col: usize) {
+        while let Some(c) = self.ast.comments.get(self.comment_idx) {
+            if (c.span.line, c.span.col) < (line, col) {
+                self.push_indent();
+                self.out.push_str(c.text.trim_end());
+                self.out.push('\n');
+                self.comment_idx += 1;
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn emit_trailing_comment_on_line(&mut self, line: usize) {
+        if let Some(c) = self.ast.comments.get(self.comment_idx) {
+            if c.span.line == line {
+                self.out.push(' ');
+                self.out.push_str(c.text.trim_end());
+                self.comment_idx += 1;
+            }
+        }
+    }
+
+    fn emit_comments_before_close(&mut self, close_span: &Span) {
+        if let Some(end_line) = close_span.end_line {
+            let end_col = close_span.end_col.unwrap_or(usize::MAX);
+            self.emit_comments_before(end_line, end_col);
+        }
+    }
+
+    fn emit_remaining_comments(&mut self) {
+        while let Some(c) = self.ast.comments.get(self.comment_idx) {
+            self.out.push_str(c.text.trim_end());
+            self.out.push('\n');
+            self.comment_idx += 1;
         }
     }
 
@@ -47,9 +100,12 @@ impl<'a> Formatter<'a> {
             if idx > 0 && !(prev_was_import && is_import) {
                 self.out.push('\n');
             }
+            let span = Self::top_level_span(item);
+            self.emit_comments_before(span.line, span.col);
             self.format_top_level(item);
             prev_was_import = is_import;
         }
+        self.emit_remaining_comments();
     }
 
     fn format_top_level(&mut self, item: &TopLevelItem) {
@@ -61,7 +117,8 @@ impl<'a> Formatter<'a> {
                 self.out.push_str("localization ");
                 self.out.push_str(&l.name);
                 self.out.push(' ');
-                self.format_prop_block(&l.props);
+                self.format_prop_block(&l.props, &l.span);
+                self.emit_trailing_comment_on_line(l.span.end_line.unwrap_or(l.span.line));
                 self.out.push('\n');
             }
             TopLevelItem::MasterTargets(m) => {
@@ -69,13 +126,15 @@ impl<'a> Formatter<'a> {
                 self.out.push_str("master_targets ");
                 self.out.push_str(&m.name);
                 self.out.push(' ');
-                self.format_prop_block(&m.props);
+                self.format_prop_block(&m.props, &m.span);
+                self.emit_trailing_comment_on_line(m.span.end_line.unwrap_or(m.span.line));
                 self.out.push('\n');
             }
             TopLevelItem::Film(film) => self.format_film(film),
             TopLevelItem::Episode(ep) => self.format_episode(ep),
             TopLevelItem::Sequence(seq) => {
                 self.format_sequence(seq);
+                self.emit_trailing_comment_on_line(seq.span.end_line.unwrap_or(seq.span.line));
                 self.out.push('\n');
             }
         }
@@ -83,21 +142,28 @@ impl<'a> Formatter<'a> {
 
     fn format_import(&mut self, imp: &ImportDecl) {
         self.push_indent();
-        match imp {
-            ImportDecl::Module { path, wildcard, .. } => {
+        let end_line = match imp {
+            ImportDecl::Module {
+                path,
+                wildcard,
+                span,
+            } => {
                 self.out.push_str("import ");
                 self.out.push_str(&path.join("."));
                 if *wildcard {
                     self.out.push_str(".*");
                 }
+                span.end_line.unwrap_or(span.line)
             }
-            ImportDecl::State { path, alias, .. } => {
+            ImportDecl::State { path, alias, span } => {
                 self.out.push_str("import state from ");
                 self.push_string(path);
                 self.out.push_str(" as ");
                 self.out.push_str(alias);
+                span.end_line.unwrap_or(span.line)
             }
-        }
+        };
+        self.emit_trailing_comment_on_line(end_line);
         self.out.push('\n');
     }
 
@@ -110,7 +176,8 @@ impl<'a> Formatter<'a> {
             self.push_string(from);
         }
         self.out.push(' ');
-        self.format_prop_block(&c.props);
+        self.format_prop_block(&c.props, &c.span);
+        self.emit_trailing_comment_on_line(c.span.end_line.unwrap_or(c.span.line));
         self.out.push('\n');
     }
 
@@ -123,7 +190,8 @@ impl<'a> Formatter<'a> {
             self.format_args(&film.params);
         }
         self.out.push(' ');
-        self.format_stmt_block(&film.body);
+        self.format_stmt_block(&film.body, &film.span);
+        self.emit_trailing_comment_on_line(film.span.end_line.unwrap_or(film.span.line));
         self.out.push('\n');
     }
 
@@ -141,7 +209,8 @@ impl<'a> Formatter<'a> {
             self.out.push(')');
         }
         self.out.push(' ');
-        self.format_stmt_block(&ep.body);
+        self.format_stmt_block(&ep.body, &ep.span);
+        self.emit_trailing_comment_on_line(ep.span.end_line.unwrap_or(ep.span.line));
         self.out.push('\n');
     }
 
@@ -156,7 +225,7 @@ impl<'a> Formatter<'a> {
             self.format_expr(from_expr);
         }
         self.out.push(' ');
-        self.format_stmt_block(&seq.body);
+        self.format_stmt_block(&seq.body, &seq.span);
     }
 
     fn format_time_range(&mut self, range: &TimeRange) {
@@ -167,7 +236,7 @@ impl<'a> Formatter<'a> {
         self.out.push(']');
     }
 
-    fn format_stmt_block(&mut self, stmts: &[StmtId]) {
+    fn format_stmt_block(&mut self, stmts: &[StmtId], owner_span: &Span) {
         self.out.push_str("{\n");
         self.indent += 1;
         for (i, &stmt_id) in stmts.iter().enumerate() {
@@ -181,17 +250,20 @@ impl<'a> Formatter<'a> {
                     self.out.push('\n');
                 }
             }
+            self.emit_comments_before(stmt.span.line, stmt.span.col);
             let next_is_prop = stmts
                 .get(i + 1)
                 .is_some_and(|id| matches!(self.ast.stmt(*id).kind, StmtKind::Property(_)));
             self.format_stmt(stmt, next_is_prop);
         }
+        self.emit_comments_before_close(owner_span);
         self.indent -= 1;
         self.push_indent();
         self.out.push('}');
     }
 
     fn format_stmt(&mut self, stmt: &StmtNode, trailing_comma_if_prop: bool) {
+        let end_line = stmt.span.end_line.unwrap_or(stmt.span.line);
         match &stmt.kind {
             StmtKind::Source { name, init, config } => {
                 self.push_indent();
@@ -201,8 +273,9 @@ impl<'a> Formatter<'a> {
                 self.format_expr(*init);
                 if !config.is_empty() {
                     self.out.push(' ');
-                    self.format_prop_block(config);
+                    self.format_prop_block(config, &stmt.span);
                 }
+                self.emit_trailing_comment_on_line(end_line);
                 self.out.push('\n');
             }
             StmtKind::Dramaturgy { name, init, config } => {
@@ -213,8 +286,9 @@ impl<'a> Formatter<'a> {
                 self.format_expr(*init);
                 if !config.is_empty() {
                     self.out.push(' ');
-                    self.format_prop_block(config);
+                    self.format_prop_block(config, &stmt.span);
                 }
+                self.emit_trailing_comment_on_line(end_line);
                 self.out.push('\n');
             }
             StmtKind::AdaptWindow { name, init, config } => {
@@ -225,13 +299,15 @@ impl<'a> Formatter<'a> {
                 self.format_expr(*init);
                 if !config.is_empty() {
                     self.out.push(' ');
-                    self.format_prop_block(config);
+                    self.format_prop_block(config, &stmt.span);
                 }
+                self.emit_trailing_comment_on_line(end_line);
                 self.out.push('\n');
             }
             StmtKind::Canon(c) => self.format_canon(c),
             StmtKind::Sequence(seq) => {
                 self.format_sequence(seq);
+                self.emit_trailing_comment_on_line(end_line);
                 self.out.push('\n');
             }
             StmtKind::Shot { name, range, body } => {
@@ -244,11 +320,14 @@ impl<'a> Formatter<'a> {
                     ShotBody::Expr(expr_id) => {
                         self.out.push_str(": ");
                         self.format_expr(*expr_id);
-                        self.out.push_str(";\n");
+                        self.out.push(';');
+                        self.emit_trailing_comment_on_line(end_line);
+                        self.out.push('\n');
                     }
                     ShotBody::Block(props) => {
                         self.out.push(' ');
-                        self.format_prop_block(props);
+                        self.format_prop_block(props, &stmt.span);
+                        self.emit_trailing_comment_on_line(end_line);
                         self.out.push('\n');
                     }
                 }
@@ -256,7 +335,8 @@ impl<'a> Formatter<'a> {
             StmtKind::State { props } => {
                 self.push_indent();
                 self.out.push_str("state ");
-                self.format_prop_block(props);
+                self.format_prop_block(props, &stmt.span);
+                self.emit_trailing_comment_on_line(end_line);
                 self.out.push('\n');
             }
             StmtKind::Transition {
@@ -276,12 +356,14 @@ impl<'a> Formatter<'a> {
                     self.out.push_str(" reason ");
                     self.push_string(r);
                 }
+                self.emit_trailing_comment_on_line(end_line);
                 self.out.push('\n');
             }
             StmtKind::ExportState { path } => {
                 self.push_indent();
                 self.out.push_str("export state -> ");
                 self.push_string(path);
+                self.emit_trailing_comment_on_line(end_line);
                 self.out.push('\n');
             }
             StmtKind::Property(prop) => {
@@ -292,15 +374,17 @@ impl<'a> Formatter<'a> {
                 if trailing_comma_if_prop {
                     self.out.push(',');
                 }
+                self.emit_trailing_comment_on_line(end_line);
                 self.out.push('\n');
             }
         }
     }
 
-    fn format_prop_block(&mut self, props: &[Prop]) {
+    fn format_prop_block(&mut self, props: &[Prop], owner_span: &Span) {
         self.out.push_str("{\n");
         self.indent += 1;
         for (i, prop) in props.iter().enumerate() {
+            self.emit_comments_before(prop.span.line, prop.span.col);
             self.push_indent();
             self.out.push_str(&prop.key);
             self.out.push_str(": ");
@@ -308,8 +392,10 @@ impl<'a> Formatter<'a> {
             if i + 1 < props.len() {
                 self.out.push(',');
             }
+            self.emit_trailing_comment_on_line(prop.span.end_line.unwrap_or(prop.span.line));
             self.out.push('\n');
         }
+        self.emit_comments_before_close(owner_span);
         self.indent -= 1;
         self.push_indent();
         self.out.push('}');
@@ -331,6 +417,7 @@ impl<'a> Formatter<'a> {
     }
 
     fn format_expr(&mut self, id: ExprId) {
+        let expr_span = self.ast.expr(id).span.clone();
         match &self.ast.expr(id).kind {
             ExprKind::Ident(s) => self.out.push_str(s),
             ExprKind::StringLit(s) => self.push_string(s),
@@ -372,7 +459,7 @@ impl<'a> Formatter<'a> {
             ExprKind::BlockValue { base, props } => {
                 self.format_expr(*base);
                 self.out.push(' ');
-                self.format_prop_block(props);
+                self.format_prop_block(props, &expr_span);
             }
         }
     }
@@ -460,5 +547,104 @@ shot Close [6.0s..12.0s]: camera(85mm,f/1.8);
             plan_orig.plan_hash, plan_fmt.plan_hash,
             "formatting must not alter semantic RenderPlan hash"
         );
+    }
+
+    #[test]
+    fn formatter_preserves_comments_idempotently_and_keeps_plan_hash() {
+        let commented = r#"// File header comment
+/* Block comment explaining dual-release */
+master_targets Dual{
+    // Wide theatrical master
+    cinema_wide:Target(aspect:2.39:1,res:4096x1716), // anamorphic
+    mobile_short:Target(aspect:9:16,res:1080x1920)
+    // End of targets
+}
+
+// Primary film declaration
+film "Commented" (format:16:9,fps:24fps,color:ACEScg){
+    source Raw=ingest_video("raw.mp4"){mode:Amateur_Footage} // camera roll
+    // Main action sequence
+    sequence Climax [0.0s..12.0s] from Raw{
+        lighting:Relight(mood:"neon",temp:4800K), // cool storm key
+        audio:[dialogue_clean(-14LUFS)]
+        shot Wide [0.0s..6.0s]: camera(24mm,f/4.0); // establishing
+        shot Close [6.0s..12.0s]: camera(85mm,f/1.8);
+        // Closing beat note
+    }
+}
+// EOF note
+"#;
+        let pass1 = format_source("commented.kino", commented).expect("first format");
+        let pass2 = format_source("commented.kino", &pass1).expect("second format");
+        assert_eq!(pass1, pass2, "commented formatting must be strictly idempotent");
+
+        for expected in [
+            "// File header comment",
+            "/* Block comment explaining dual-release */",
+            "// Wide theatrical master",
+            "// anamorphic",
+            "// End of targets",
+            "// Primary film declaration",
+            "// camera roll",
+            "// Main action sequence",
+            "// cool storm key",
+            "// establishing",
+            "// Closing beat note",
+            "// EOF note",
+        ] {
+            assert!(
+                pass1.contains(expected),
+                "Expected comment `{expected}` in formatted output:\n{pass1}"
+            );
+        }
+
+        let plan_orig = build_render_plan(
+            &check_ast(
+                &parse_source("commented.kino", commented).unwrap(),
+                &CheckOptions::default(),
+            )
+            .unwrap(),
+        );
+        let plan_fmt = build_render_plan(
+            &check_ast(
+                &parse_source("commented.kino", &pass1).unwrap(),
+                &CheckOptions::default(),
+            )
+            .unwrap(),
+        );
+        assert_eq!(
+            plan_orig.plan_hash, plan_fmt.plan_hash,
+            "preserving comments must not alter RenderPlan hash"
+        );
+    }
+
+    #[test]
+    fn all_example_files_format_idempotently_and_keep_header_comments() {
+        let examples_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("examples");
+        let mut checked_any = false;
+        for entry in std::fs::read_dir(&examples_dir).expect("read examples dir") {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) != Some("kino") {
+                continue;
+            }
+            checked_any = true;
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            let src = std::fs::read_to_string(&path).unwrap();
+            let pass1 = format_source(&name, &src).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            let pass2 = format_source(&name, &pass1).unwrap_or_else(|e| panic!("{name} pass2: {e:?}"));
+            assert_eq!(pass1, pass2, "Example `{name}` is not idempotently formatted");
+            if let Some(first_line) = src.lines().find(|l| l.trim_start().starts_with("//")) {
+                assert!(
+                    pass1.contains(first_line.trim()),
+                    "Example `{name}` lost header comment `{first_line}`"
+                );
+            }
+        }
+        assert!(checked_any, "Expected at least one example .kino file");
     }
 }

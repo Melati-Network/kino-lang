@@ -60,6 +60,13 @@ from .extractors import (  # noqa: E402
     ingest_wayang_marathon,
     ms_to_kino_timecode,
 )
+from .media_ingest import (  # noqa: E402
+    detect_silence_intervals,
+    detect_visual_scenes,
+    ingest_media_auto,
+    probe_media,
+    transcribe_with_whisper_cli,
+)
 
 __all__ = [
     "IngestMode",
@@ -71,4 +78,9 @@ __all__ = [
     "ingest_literary_text",
     "ingest_pattern_only",
     "ms_to_kino_timecode",
+    "probe_media",
+    "detect_visual_scenes",
+    "detect_silence_intervals",
+    "transcribe_with_whisper_cli",
+    "ingest_media_auto",
 ]

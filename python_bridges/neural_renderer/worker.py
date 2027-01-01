@@ -54,6 +54,7 @@ class BuildResult:
     usd_scene_files: list[str] = field(default_factory=list)
     target_manifests: list[dict[str, Any]] = field(default_factory=list)
     manifest_paths: list[str] = field(default_factory=list)
+    backend: str = "stub"
 
     def to_json(self) -> str:
         data = asdict(self)
@@ -91,9 +92,15 @@ class ScaleToZeroScheduler:
             out_dir=out,
             color_space=str(plan.get("color_space", "ACEScg")),
         )
+        backend_name = str(getattr(render_backend, "backend_name", "stub"))
+        active_store = (
+            self.store
+            if backend_name == "stub"
+            else ContentAddressedStore(self.store.root / f"backend_{backend_name}")
+        )
 
         nodes: list[dict[str, Any]] = plan.get("nodes", [])
-        uncached_nodes = [n for n in nodes if not self.store.has(n["content_hash"])]
+        uncached_nodes = [n for n in nodes if not active_store.has(n["content_hash"])]
 
         lifecycle: list[str] = [self.state.value]
         executed: list[str] = []
@@ -118,7 +125,7 @@ class ScaleToZeroScheduler:
                 chash = node["content_hash"]
                 est_sec = NODE_EST_GPU_SECONDS.get(kind, 2.0)
 
-                existing = self.store.get(chash)
+                existing = active_store.get(chash)
                 if existing is not None:
                     cached.append(node_id)
                     saved_seconds += est_sec
@@ -135,7 +142,7 @@ class ScaleToZeroScheduler:
                         for dep_id in node.get("deps", [])
                         if dep_id in artifacts
                     }
-                    art = render_backend.execute_node(plan, node, dep_map, self.store)
+                    art = render_backend.execute_node(plan, node, dep_map, active_store)
                     executed.append(node_id)
                     gpu_seconds += est_sec
                     artifacts[node_id] = art
@@ -190,4 +197,5 @@ class ScaleToZeroScheduler:
             usd_scene_files=usd_files,
             target_manifests=target_manifests,
             manifest_paths=manifest_paths,
+            backend=backend_name,
         )

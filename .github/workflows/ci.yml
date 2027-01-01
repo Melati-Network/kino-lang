@@ -16,7 +16,9 @@ jobs:
           python-version: "3.12"
       - name: Run Rust workspace tests
         run: cargo test --workspace
+      - name: Install ffmpeg for media ingest and render backend tests
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install pytest
         run: pip install pytest
-      - name: Run Python bridge Phase 3 tests
+      - name: Run Python bridge tests
         run: pytest python_bridges/tests -v

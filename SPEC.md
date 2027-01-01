@@ -80,11 +80,27 @@
 }
 ```
 
+### Standard Diagnostic Codes (`kino-diagnostic`)
+
+| Code | Meaning |
+| :--- | :--- |
+| `E_LEX_ERROR` / `E_PARSE_ERROR` | Syntax or unknown physical unit error |
+| `E_INVALID_PHYSICAL_UNIT` | Missing or mismatched physical unit (`mm`, `fps`, `K`, `LUFS`, `f/`, etc.) |
+| `E_OUT_OF_RANGE_VALUE` | Physically unrealistic literal value (e.g., `500K` or `+6LUFS`) |
+| `E_INVALID_TIMELINE_RANGE` / `E_TIMELINE_OVERLAP` / `E_TIMELINE_GAP` / `E_TIMELINE_EXCEEDS_TARGET` | Timeline math & duration violations |
+| `E_FIDELITY_VIOLATION` | `Editorial_FactLock` or `Strict_Doc` declared with `keep_facts: false` |
+| `E_CONTINUITY_MISMATCH` | Episode state changed without an explicit `transition` statement |
+| `E_MISSING_STATE_FILE` / `E_INVALID_STATE_FILE` | Missing or corrupt `.kino_state` snapshot |
+| `E_MISSING_CANON_FILE` | Missing external `canon ... from "file.kino"` or unresolved `import <Universe>.*` (under `--strict-canon`) |
+| `E_UNKNOWN_CANON_ENTITY` | `lock_entity` references an entity absent from the external canon file |
+| `E_LOCKSTEP_HASH_MISMATCH` | Worker artifact `plan_hash` or `target_hash` does not match compiled `RenderPlan` |
+| `E_DUPLICATE_PUBLISH` | Duplicate upload blocked by `ReleaseLedger` |
+
 ---
 
 ## 6. Deterministic `render_plan.json` (`kino-dag`) & Lockstep (`kino-publish`)
 
-`render_plan.json` uses canonical sorted maps and SHA-256 hashing. A local edit to one shot (for example, changing lighting color temperature from `4800K` to `3200K`) invalidates only that shot's `shader_pass`, `composite`, `master_timeline`, and downstream target hashes — leaving `ingest`, `camera_pass`, and `audio_pass` reusable from cache.
+`render_plan.json` uses canonical sorted maps and SHA-256 hashing. A local edit to one shot (for example, changing lighting color temperature from `4800K` to `3200K`) invalidates only that shot's `shader_pass`, `composite`, `master_timeline`, and downstream target hashes — leaving `ingest`, `camera_pass`, and `audio_pass` reusable from cache. External `canon` files resolved during type-checking are merged into `canon_decls`, so editing a shared canon file automatically updates `canon_hash` and `plan_hash`.
 
 `kino-publish` validates exact `plan_hash`, `episode_id`, `target_name`, and `target_hash` lockstep before admitting artifacts to `release_ledger.json`, and blocks duplicate uploads with `E_DUPLICATE_PUBLISH`.
 
@@ -94,7 +110,7 @@
 
 - **Zero runtime dependencies** (Python 3.10+ stdlib only).
 - **Transports:** `stdio` (newline-delimited JSON-RPC 2.0) and Streamable HTTP (`/mcp`, `/health`, `/openapi.json`, `/api/tools/<name>` with optional Bearer token auth).
-- **Capabilities:** 11 tools (`kino_language_guide`, `kino_check`, `kino_heal`, `kino_fmt`, `kino_plan`, `kino_diff`, `kino_previz`, `kino_direct`, `kino_build`, `kino_verify_publish`, `kino_analyze_retention`), read-only resources (`kino://cheat-sheet`, `kino://spec`, `kino://examples/*.kino`), and reusable prompt templates.
+- **Capabilities:** 11 tools (`kino_language_guide`, `kino_check` (+ `strict_canon`), `kino_heal`, `kino_fmt`, `kino_plan`, `kino_diff`, `kino_previz`, `kino_direct` (+ raw `.mp4` auto-ingest), `kino_build` (+ `backend`: `stub|ffmpeg|blender|fal|veo|runway`), `kino_verify_publish`, `kino_analyze_retention`), read-only resources (`kino://cheat-sheet`, `kino://spec`, `kino://examples/*.kino`), and reusable prompt templates.
 
 ---
 
@@ -105,3 +121,4 @@
 3. **Phase 3 (Complete):** Universal Ingest (`ingest_engine`: amateur SRT, stage/wayang marathon + HITL overrides, editorial fact-lock, folklore/literary with provenance, and identity-stripped pattern-only pacing) + Autonomous Director Agent (`synthesizer.py` + `DiagnosticAutoHealer` self-healing loop).
 4. **Phase 4 (Complete):** Scale-to-zero GPU worker scheduler + SHA-256 `ContentAddressedStore`, OpenUSD (`.usda`) hybrid backend, cultural glossary localization + safe-zone `.ass`/`.srt` captions, duplicate-publish guard, lockstep `release_queue.json`, and retention telemetry feedback loop.
 5. **Phase 5 (Complete):** Universal zero-dependency MCP server (`stdio` + Streamable HTTP + OpenAPI 3.1.0), English documentation & tutorials, AI Agent Skill (`skills/kino/SKILL.md`), and public open-source release.
+6. **v0.3 Upgrades (Complete):** Pluggable real render backends (`FfmpegCinemaBackend` + `FfmpegFinisher`, `BlenderHeadlessBackend`, `CloudVideoApiBackend` for `fal`/`veo`/`runway`), automatic raw `.mp4` ingest (`ffprobe` + scene cuts + `silencedetect` + optional `whisper`), comment-preserving `kino fmt`, cross-file `canon` resolver & entity validation (`--strict-canon`), zero-dep `kino-lsp` server, VS Code extension (`editors/vscode-kino/`), and multi-OS release workflow (`.github/workflows/release.yml`).

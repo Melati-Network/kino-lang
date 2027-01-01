@@ -10,6 +10,13 @@ pub struct ExprId(pub usize);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct StmtId(pub usize);
 
+/// A source comment (`// ...` or `/* ... */`) captured by the lexer for formatting.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Comment {
+    pub text: String,
+    pub span: Span,
+}
+
 /// Flat, arena-allocated AST representing a compiled `.kino` source file.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SceneAst {
@@ -17,6 +24,8 @@ pub struct SceneAst {
     pub items: Vec<TopLevelItem>,
     pub stmts: Vec<StmtNode>,
     pub exprs: Vec<ExprNode>,
+    #[serde(default)]
+    pub comments: Vec<Comment>,
 }
 
 impl SceneAst {
@@ -26,6 +35,7 @@ impl SceneAst {
             items: Vec::new(),
             stmts: Vec::new(),
             exprs: Vec::new(),
+            comments: Vec::new(),
         }
     }
 
