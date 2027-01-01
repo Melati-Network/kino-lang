@@ -1,6 +1,6 @@
 // Universal Dramatic Mode: Raw amateur phone footage -> cinematic 3-act short
-film "Kejadian_Malam_Itu" (format: 16:9, fps: 24fps, color: ACEScg) {
-    source Raw = ingest_video("rekaman_hp_kejadian.mp4") {
+film "Midnight_Storm_Footage" (format: 16:9, fps: 24fps, color: ACEScg) {
+    source Raw = ingest_video("phone_capture_night.mp4") {
         mode: Amateur_Footage,
         extract: [transcript_with_emotion, motion_beats, audio_stems]
     }
@@ -9,7 +9,7 @@ film "Kejadian_Malam_Itu" (format: 16:9, fps: 24fps, color: ACEScg) {
         arc: ThreeAct_Short(target: 90s),
         fidelity: Stylized_Cinema,
         keep_facts: true,
-        hook_at: 0.0s..3.0s
+        hook_at: 0.0s .. 3.0s
     }
 
     sequence Hook [0.0s .. 15.0s] from Plan {

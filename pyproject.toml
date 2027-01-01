@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kino-lang"
+version = "0.2.0"
+description = "KINO: Deterministic cinematic programming language, autonomous Rust compiler, 3D previz, and universal MCP server for AI agents."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+authors = [{ name = "Melati-Network" }]
+keywords = ["kino", "mcp", "model-context-protocol", "cinema", "compiler", "rust", "openusd", "ai-agents"]
+
+[project.urls]
+Homepage = "https://github.com/Melati-Network/kino-lang"
+Repository = "https://github.com/Melati-Network/kino-lang"
+
+[project.scripts]
+kino-mcp = "python_bridges.mcp_server.__main__:main"
+kino-director = "python_bridges.director_agent.__main__:main"
+kino-worker = "python_bridges.neural_renderer.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["python_bridges*"]
+exclude = ["python_bridges.tests*"]

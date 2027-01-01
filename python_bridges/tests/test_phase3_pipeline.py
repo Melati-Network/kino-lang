@@ -34,8 +34,8 @@ from python_bridges.director_agent import (  # noqa: E402
 
 def test_amateur_ingest_and_full_director_pipeline(tmp_path: Path) -> None:
     manifest = ingest_amateur_video(
-        "rekaman_hp_malam.mp4",
-        transcript_path=INPUTS / "rekaman_amatir_transcript.srt",
+        "phone_capture_night.mp4",
+        transcript_path=INPUTS / "amateur_storm_transcript.srt",
         target_duration_s=60,
     )
     assert manifest.mode == IngestMode.AMATEUR_FOOTAGE
@@ -44,7 +44,7 @@ def test_amateur_ingest_and_full_director_pipeline(tmp_path: Path) -> None:
 
     res = direct_and_compile(
         manifest,
-        DirectorOptions(project_name="Malam_Banjir_Cinema"),
+        DirectorOptions(project_name="Midnight_Storm_Cinema"),
         tmp_path / "amateur_out",
         kino_bin=KINO_BIN,
     )
@@ -58,17 +58,17 @@ def test_amateur_ingest_and_full_director_pipeline(tmp_path: Path) -> None:
 
 def test_editorial_fact_lock_pipeline(tmp_path: Path) -> None:
     manifest = ingest_editorial_article(
-        INPUTS / "artikel_berita_pelabuhan.md",
-        image_paths=["pelabuhan_pagi.jpg", "dokumen_audit.jpg"],
+        INPUTS / "port_logistics_article.md",
+        image_paths=["harbor_dawn.jpg", "audit_document.jpg"],
         target_duration_s=60,
     )
     assert manifest.mode == IngestMode.EDITORIAL_FACT_LOCK
     assert manifest.metadata["keep_facts"] is True
-    assert manifest.beats[0].anchor_image == "pelabuhan_pagi.jpg"
+    assert manifest.beats[0].anchor_image == "harbor_dawn.jpg"
 
     res = direct_and_compile(
         manifest,
-        DirectorOptions(project_name="Audit_Pelabuhan_60s", dual_release=False, primary_aspect="9:16"),
+        DirectorOptions(project_name="Port_Logistics_Audit_60s", dual_release=False, primary_aspect="9:16"),
         tmp_path / "editorial_out",
         kino_bin=KINO_BIN,
     )
@@ -79,7 +79,7 @@ def test_editorial_fact_lock_pipeline(tmp_path: Path) -> None:
 
 def test_folklore_literary_pipeline_with_provenance(tmp_path: Path) -> None:
     manifest = ingest_literary_text(
-        INPUTS / "cerita_rakyat_rawa_pening.md",
+        INPUTS / "folklore_rawa_pening.md",
         provenance="Public_Domain_Folklore",
         target_duration_s=90,
     )
@@ -88,7 +88,7 @@ def test_folklore_literary_pipeline_with_provenance(tmp_path: Path) -> None:
 
     res = direct_and_compile(
         manifest,
-        DirectorOptions(project_name="Legenda_Rawa_Pening_Pilot", primary_aspect="2.39:1"),
+        DirectorOptions(project_name="Legend_of_Rawa_Pening_Pilot", primary_aspect="2.39:1"),
         tmp_path / "folklore_out",
         kino_bin=KINO_BIN,
     )
@@ -104,7 +104,7 @@ def test_wayang_hitl_override_and_two_episode_continuity_chain(tmp_path: Path) -
     )
 
     manifest_ep1 = ingest_wayang_marathon(
-        "pentas_kurusetra_4h.mp4",
+        "kurusetra_stage_4h.mp4",
         INPUTS / "wayang_kurusetra_transcript.txt",
         override_file=override_path,
     )
@@ -221,7 +221,7 @@ def test_director_agent_cli_folklore_and_heal(tmp_path: Path) -> None:
             KINO_BIN,
             "folklore",
             "--text",
-            str(INPUTS / "cerita_rakyat_rawa_pening.md"),
+            str(INPUTS / "folklore_rawa_pening.md"),
             "--name",
             "CLI_Rawa_Pening",
             "--out-dir",

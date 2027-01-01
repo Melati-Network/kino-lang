@@ -18,9 +18,9 @@ fn workspace_root() -> PathBuf {
 fn all_example_kino_files_pass_check_json() {
     let examples = [
         "examples/canon_mahabharata.kino",
-        "examples/ep_001_pembuka.kino",
-        "examples/ep_002_sumpah_bima.kino",
-        "examples/amatir_dramatize.kino",
+        "examples/ep_001_opening.kino",
+        "examples/ep_002_bimas_vow.kino",
+        "examples/amateur_dramatize.kino",
         "examples/editorial_news.kino",
         "examples/folklore_rawa_pening.kino",
     ];
@@ -49,7 +49,7 @@ fn end_to_end_plan_and_lockstep_publish_flow() {
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).unwrap();
 
-    let ep2 = workspace_root().join("examples/ep_002_sumpah_bima.kino");
+    let ep2 = workspace_root().join("examples/ep_002_bimas_vow.kino");
     let plan_path = tmp.join("plan.json");
 
     let out = Command::new(kino_bin())

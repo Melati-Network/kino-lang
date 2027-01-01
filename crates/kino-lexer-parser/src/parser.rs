@@ -647,7 +647,7 @@ impl Parser {
             } else if self.check(&TokenKind::LBrace)
                 && matches!(self.ast.expr(expr).kind, ExprKind::StringLit(_))
             {
-                // Supports `anchor_image: "pelabuhan_pagi.jpg" { depth_parallax: true, ... }`
+                // Supports `anchor_image: "harbor_dawn.jpg" { depth_parallax: true, ... }`
                 let (props, end_span) = self.parse_prop_block("block_value")?;
                 let span = self.ast.expr(expr).span.merge(&end_span);
                 expr = self.ast.alloc_expr(ExprNode {
