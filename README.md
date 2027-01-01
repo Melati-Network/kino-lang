@@ -1,63 +1,129 @@
 # KINO (`kino-lang`)
 
-> **Deterministic Cinematic Programming Language, Autonomous Compiler & Universal Dramatic Video Ecosystem**
+> **Deterministic Cinematic Programming Language, Autonomous Rust Compiler, 3D Previz Engine & Universal MCP Server for AI Agents**
 
-KINO mengubah sumber mentah apa pun — rekaman amatir, pertunjukan panjang seperti wayang kulit, artikel berita + gambar pendukung, hingga cerita rakyat/novel — menjadi representasi sinematik deklaratif (`.kino`) yang diverifikasi di CPU sebelum menyentuh GPU *worker*.
+[![CI](https://github.com/Melati-Network/kino-lang/actions/workflows/ci.yml/badge.svg)](https://github.com/Melati-Network/kino-lang/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Fitur Lengkap Fase 1–4 (Tersedia Sekarang)
+**KINO** transforms any raw source — amateur footage transcripts, multi-hour stage performances, news articles with anchor images, folklore/novel chapters, or viral pacing arcs — into a **statically typed, continuity-locked cinematic script (`.kino`)** compiled in Rust before a single GPU frame is rendered.
 
-- **`kino-diagnostic`** — Skema diagnostik JSON terstruktur (`E_CONTINUITY_MISMATCH`, `E_INVALID_TIMELINE_RANGE`, `E_TIMELINE_OVERLAP`, `E_INVALID_PHYSICAL_UNIT`, `E_LOCKSTEP_HASH_MISMATCH`, `E_DUPLICATE_PUBLISH`, dll.) untuk *self-healing loop* agen AI.
-- **`kino-lexer-parser`** — Lexer & recursive-descent parser untuk grammar KINO (`film`, `episode`, `canon`, `localization`, `master_targets`, `source`, `dramaturgy`, `adapt_window`, `sequence`, `shot`, `state`, `transition`, `import`, `export state`) dengan `Span` baris/kolom akurat dan *arena AST*.
-- **`kino-typecheck`** — Validasi satuan fisik (`mm`, `ms`, `s`, `fps`, `K`, `EV`, `LUFS`, `dBTP`, `f/`, `m`, `cm`, `deg`, `m/s`, `kHz`), solver *timeline* (rentang, *overlap*, *gap*, batas durasi), kontrak `fidelity`, dan pemeriksaan kontinuitas `StateSnapshot` lintas-episode.
-- **`kino-dag`** — Lowering ke DAG deterministik dengan content-addressed SHA-256 hash per node/shot/target (`render_plan.json`), *Non-Destructive Edit Ledger*, serta mesin **DAG Cache Diff** (`diff_plans`) untuk menghitung *cache hit ratio*.
-- **`kino-publish`** — Verifikasi *strict lockstep* antara `plan_hash` dan manifes artefak hasil GPU *worker*, *Release Ledger*, dan proteksi `E_DUPLICATE_PUBLISH`.
-- **`kino-fmt`** *(Fase 2)* — Formatter kanonik idempoten untuk menjaga gaya `.kino` tetap konsisten, hemat token LLM, dan tidak mengubah `plan_hash`.
-- **`kino-previz`** *(Fase 2)* — Headless local previz engine yang menghasilkan `previz_manifest.json` (FOV optik & safe-zone `2.39:1` / `16:9` / `9:16`), contact-sheet `storyboard.svg`, dan `previz_player.html` (3D wireframe camera-rig player interaktif).
-- **`kino-cli`** — Antarmuka baris perintah `kino` (`check`, `plan`, `fmt`, `diff`, `previz`, `verify-publish`, `emit-state`).
-- **`python_bridges/`** *(Fase 3 & 4)*:
-  - `ingest_engine`: ekstraksi universal (amatir + SRT, wayang kulit + HITL override, berita editorial `Editorial_FactLock`, cerita rakyat/literatur, dan *pattern-only* viral pacing).
-  - `director_agent`: sintesis `.kino` multi-shot + `DiagnosticAutoHealer` *self-healing compiler loop*.
-  - `previz_engine`: wrapper previz + generator perintah FFmpeg animatic.
-  - `neural_renderer`: `ContentAddressedStore` SHA-256, `OpenUsdHybridBackend` (`.usda` + 3DGS/relight/lip-sync/ACEScg), dan `ScaleToZeroScheduler` (worker GPU otomatis kembali ke `SCALED_TO_ZERO`).
-  - `growth_agent`: glosarium budaya ID→EN, caption `.srt`/`.ass` patuh *safe-zone* `9:16`, lockstep `release_queue.json`, dan *retention telemetry feedback loop*.
+With its built-in, **zero-dependency MCP server**, any AI client (**Gemini CLI, Antigravity (AGY), Claude Desktop, Claude Code, ChatGPT, Cursor**) can author, validate, auto-heal, format, diff, preview, and build KINO projects automatically.
 
-## Quick Start
+> **Important Role Distinction:** KINO is the *deterministic director, script supervisor, continuity checker, and DAG scheduler* — not a pixel-generating diffusion model itself. Final photorealistic live-action moving video is rendered by pluggable backends behind `python_bridges/neural_renderer/` (OpenUSD/Blender, 3DGS, or external video AI APIs) driven by KINO's verified `render_plan.json`.
+
+---
+
+## Documentation & Guides
+
+- **[Complete Beginner-to-Pro Tutorial](docs/TUTORIAL.md)** — step-by-step walkthrough from installation to multi-episode continuity and lockstep publishing.
+- **[Universal MCP Setup Guide](docs/MCP_SETUP.md)** — copy-paste configuration for **Antigravity (AGY), Gemini CLI, Claude Desktop, Claude Code, ChatGPT (Remote MCP & Custom GPT Actions), and Cursor**.
+- **[Language Specification (v2.0-unified)](SPEC.md)** — architecture, physical unit system, diagnostic JSON contract, and DAG IR.
+- **[AI Agent Skill (`skills/kino/SKILL.md`)](skills/kino/SKILL.md)** — ready-to-install instructions for autonomous AI coding/directing agents.
+
+---
+
+## Quick Start (2 Minutes)
 
 ```bash
-# Jalankan seluruh test Rust + Python bridges
+# 1. Clone and build the Rust compiler
+git clone https://github.com/Melati-Network/kino-lang.git
+cd kino-lang
+cargo build --release
+
+# 2. (Optional) Install CLI & MCP entrypoints (zero external pip dependencies!)
+pip install -e .
+
+# 3. Run all Rust + Python test suites
 cargo test --workspace
 pytest python_bridges/tests -v
-
-# Cek validitas satu berkas .kino (output JSON untuk AI self-healing loop)
-cargo run -p kino-cli -- check examples/amatir_dramatize.kino --format json
-
-# Format kanonik & verifikasi idempotensi
-cargo run -p kino-cli -- fmt examples/ep_002_sumpah_bima.kino
-
-# Hasilkan render_plan.json deterministik dengan Merkle/SHA-256 hash
-cargo run -p kino-cli -- plan examples/ep_002_sumpah_bima.kino --out target/plan.json
-
-# Bandingkan 2 render_plan.json untuk melihat cache hit ratio DAG
-cargo run -p kino-cli -- diff target/plan_v1.json target/plan_v2.json
-
-# Generate local headless previz (manifest + storyboard.svg + interactive 3D previz_player.html)
-cargo run -p kino-cli -- previz examples/ep_002_sumpah_bima.kino --out target/previz
-
-# Fase 3: Ingest -> sintesis .kino -> self-heal -> plan -> previz otomatis (contoh cerita rakyat)
-python3 -m python_bridges.director_agent --kino-bin target/debug/kino \
-  folklore --text examples/inputs/cerita_rakyat_rawa_pening.md --name Rawa_Pening_Ep01 --out-dir out/rawa_pening
-
-# Fase 4: Eksekusi RenderPlan secara inkremental di Scale-to-Zero Worker + Content-Addressed Store
-python3 -m python_bridges.neural_renderer build \
-  --plan out/rawa_pening/render_plan.json --store .kino_cache --out-dir out/render --gpu-sku RTX_4090
 ```
 
-## Struktur Workspace
+### Connect Any AI via MCP
+Print the ready-to-paste config for your AI client with your exact local paths:
+
+```bash
+python3 -m python_bridges.mcp_server --print-config agy
+python3 -m python_bridges.mcp_server --print-config gemini
+python3 -m python_bridges.mcp_server --print-config claude-desktop
+python3 -m python_bridges.mcp_server --print-config claude-code
+python3 -m python_bridges.mcp_server --print-config chatgpt
+python3 -m python_bridges.mcp_server --print-config cursor
+```
+
+### Try One-Shot Autonomous Directing
+```bash
+# Turn a folklore story into a self-healed .kino script, render_plan.json, and interactive 3D previz
+python3 -m python_bridges.director_agent --kino-bin ./target/release/kino \
+  folklore --text examples/inputs/folklore_rawa_pening.md \
+  --name Rawa_Pening_Ep01 --out-dir out/rawa_pening
+```
+
+Open `out/rawa_pening/previz/previz_player.html` in your browser to scrub animated 3D camera rigs, switch between `2.39:1` Cinema Wide and `9:16` Mobile Short safe zones, and inspect SHA-256 DAG hashes!
+
+### Core Compiler CLI Examples
+```bash
+# Validate a .kino script with structured JSON diagnostics
+./target/release/kino check examples/amateur_dramatize.kino --format json
+
+# Format canonically without altering plan_hash
+./target/release/kino fmt --write examples/ep_002_bimas_vow.kino
+
+# Compile into a deterministic Merkle-hashed RenderPlan
+./target/release/kino plan examples/ep_002_bimas_vow.kino --out out/plan_v1.json
+
+# Inspect cache hit ratio between two plan versions
+./target/release/kino diff out/plan_v1.json out/plan_v2.json
+
+# Generate local headless previz (manifest + storyboard.svg + interactive 3D player)
+./target/release/kino previz out/plan_v1.json --out out/previz
+
+# Execute incremental DAG build via Scale-to-Zero Worker + OpenUSD (.usda) backend
+python3 -m python_bridges.neural_renderer build \
+  --plan out/plan_v1.json --store .kino_cache --out-dir out/render --gpu-sku RTX_4090
+
+# Verify strict lockstep & duplicate-publish protection before uploading
+./target/release/kino verify-publish \
+  --plan out/plan_v1.json \
+  --manifest out/render/Clip_002_Bimas_Vow_mobile_short.manifest.json \
+  --ledger out/release_ledger.json
+```
+
+---
+
+## Features Overview
+
+- **Core Rust Compiler (`crates/`)**:
+  - `kino-diagnostic` — Structured JSON diagnostics (`E_CONTINUITY_MISMATCH`, `E_INVALID_TIMELINE_RANGE`, `E_TIMELINE_OVERLAP`, `E_TIMELINE_GAP`, `E_INVALID_PHYSICAL_UNIT`, `E_FIDELITY_VIOLATION`, `E_LOCKSTEP_HASH_MISMATCH`, `E_DUPLICATE_PUBLISH`).
+  - `kino-lexer-parser` — Physical-unit lexer (`mm`, `cm`, `m`, `m/s`, `ms`, `s`, `fps`, `deg`, `K`, `EV`, `LUFS`, `dBTP`, `kHz`, `f/<n>`, timecodes, aspect ratios, resolutions) and flat arena AST parser.
+  - `kino-typecheck` — Mandatory physical unit checks, timeline solver, fidelity contracts, and cross-episode `StateSnapshot` continuity validation.
+  - `kino-dag` — Deterministic SHA-256 content-addressed DAG IR (`render_plan.json`), Edit Ledger, and `diff_plans` cache-hit analyzer.
+  - `kino-publish` — Strict lockstep hash verifier and duplicate-publish `ReleaseLedger`.
+  - `kino-fmt` — Idempotent canonical AST formatter preserving `plan_hash`.
+  - `kino-previz` — Optics FOV math, `2.39:1` / `16:9` / `9:16` safe zones, SVG storyboard contact sheet, and interactive HTML5 3D wireframe previz player.
+  - `kino-cli` — `kino` CLI (`check`, `plan`, `fmt`, `diff`, `previz`, `verify-publish`, `emit-state`).
+- **Python Bridges & Universal MCP Server (`python_bridges/`)**:
+  - `mcp_server` — Zero-dependency MCP server (`stdio` + Streamable HTTP `/mcp` + OpenAPI 3.1.0 `/openapi.json`) exposing 11 tools, resources, and prompts.
+  - `ingest_engine` — Extractors for amateur SRT, stage/wayang marathons (+ HITL overrides), editorial news (`Editorial_FactLock`), folklore/literature (with provenance), and identity-stripped `pattern_only` viral pacing.
+  - `director_agent` — Multi-shot `.kino` synthesizer and autonomous multi-round `DiagnosticAutoHealer`.
+  - `previz_engine` — Python wrapper around `kino previz` + optional FFmpeg animatic command builder.
+  - `neural_renderer` — SHA-256 `ContentAddressedStore`, `OpenUsdHybridBackend` (`.usda`), and `ScaleToZeroScheduler`.
+  - `growth_agent` — Cultural glossary, safe-zone `.ass`/`.srt` captions, `-14LUFS`/`-1.0dBTP` compliance check, lockstep `release_queue.json`, and retention telemetry feedback loop.
+
+---
+
+## Repository Structure
 
 ```text
 kino-lang/
 ├── SPEC.md
+├── LICENSE
 ├── Cargo.toml
+├── pyproject.toml
+├── docs/
+│   ├── TUTORIAL.md
+│   └── MCP_SETUP.md
+├── skills/
+│   └── kino/SKILL.md
 ├── crates/
 │   ├── kino-diagnostic/
 │   ├── kino-lexer-parser/
@@ -68,19 +134,28 @@ kino-lang/
 │   ├── kino-previz/
 │   └── kino-cli/
 ├── python_bridges/
+│   ├── mcp_server/
 │   ├── ingest_engine/
 │   ├── director_agent/
 │   ├── previz_engine/
 │   ├── neural_renderer/
-│   └── growth_agent/
+│   ├── growth_agent/
+│   └── tests/
 └── examples/
     ├── canon_mahabharata.kino
-    ├── ep_001_pembuka.kino
-    ├── ep_001_pembuka.kino_state
-    ├── ep_002_sumpah_bima.kino
-    ├── amatir_dramatize.kino
+    ├── ep_001_opening.kino
+    ├── ep_001_opening.kino_state
+    ├── ep_002_bimas_vow.kino
+    ├── amateur_dramatize.kino
     ├── editorial_news.kino
-    └── folklore_rawa_pening.kino
+    ├── folklore_rawa_pening.kino
+    └── inputs/
+        ├── amateur_storm_transcript.srt
+        ├── folklore_rawa_pening.md
+        ├── port_logistics_article.md
+        └── wayang_kurusetra_transcript.txt
 ```
 
-Lihat [SPEC.md](SPEC.md) untuk spesifikasi lengkap arsitektur KINO v2.0-unified.
+## License
+
+Released under the [MIT License](LICENSE).

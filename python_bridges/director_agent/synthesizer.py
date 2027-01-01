@@ -18,6 +18,7 @@ class DirectorOptions:
     dual_release: bool = True
     voice_lang: str = "en-US"
     captions_lang: str = "en-US"
+    source_lang: str = "en"
     prev_state_path: str | None = None
     export_state_path: str | None = None
     armor_state: str = "Default"
@@ -94,7 +95,7 @@ def synthesize_kino(manifest: IngestManifest, options: DirectorOptions) -> str:
     lines.extend(
         [
             "localization Global_Export {",
-            '    source_transcript: "id",',
+            f'    source_transcript: "{_esc_str(options.source_lang)}",',
             f'    voice_mode: Dubbed("{_esc_str(options.voice_lang)}", preserve_timbre: true),',
             f'    captions: BurnIn(lang: "{_esc_str(options.captions_lang)}", style: "Cinema_Serif_Clean", safe_zone: Mobile_9x16),',
             f'    metadata_lang: "{_esc_str(options.captions_lang)}"',
@@ -136,7 +137,7 @@ def synthesize_kino(manifest: IngestManifest, options: DirectorOptions) -> str:
         tc_end = manifest.metadata.get("source_window_end_tc", "00h12m05s")
         lines.extend(
             [
-                f"    adapt_window {manifest.source_id} = PentasUtuh.slice({tc_start} .. {tc_end}) {{",
+                f"    adapt_window {manifest.source_id} = MasterStage.slice({tc_start} .. {tc_end}) {{",
                 f"        compress_pacing: Tight_Cinema(target: {target_dur_s}s, keep_all_dialogue: true)",
                 "    }",
                 "",

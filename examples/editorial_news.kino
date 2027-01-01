@@ -1,8 +1,8 @@
 // Script-to-Cinema / Editorial Mode: News article + supporting photos with strict factual lock
-film "Laporan_Investasi_60s" (format: 9:16, fps: 24fps, color: ACEScg) {
+film "Port_Logistics_Audit_60s" (format: 9:16, fps: 24fps, color: ACEScg) {
     source Brief = ingest_editorial(
-        article: "artikel_berita.md",
-        images: ["pelabuhan_pagi.jpg", "dokumen_audit.jpg", "wawancara_tokoh.jpg"]
+        article: "port_logistics_article.md",
+        images: ["harbor_dawn.jpg", "audit_document.jpg", "director_interview.jpg"]
     ) {
         mode: Editorial_FactLock,
         keep_facts: true,
@@ -11,7 +11,7 @@ film "Laporan_Investasi_60s" (format: 9:16, fps: 24fps, color: ACEScg) {
     }
 
     sequence Opening [0.0s .. 18.0s] from Brief.beats[0] {
-        anchor_image: "pelabuhan_pagi.jpg" {
+        anchor_image: "harbor_dawn.jpg" {
             depth_parallax: true,
             camera: VirtualRig(lens: 35mm, move: SlowPushIn, ease: ease_out)
         },

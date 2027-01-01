@@ -1,6 +1,6 @@
 // Literary / Folklore Adaptation Mode: Public-domain Indonesian folklore -> 2.39:1 cinema pilot
-film "Legenda_Rawa_Pening_Ep01" (format: 2.39:1, fps: 24fps, color: ACEScg) {
-    source Book = ingest_literary("cerita_rakyat_rawa_pening.md") {
+film "Legend_of_Rawa_Pening_Ep01" (format: 2.39:1, fps: 24fps, color: ACEScg) {
+    source Book = ingest_literary("folklore_rawa_pening.md") {
         mode: Folklore_Reimagine,
         provenance: Public_Domain_Folklore,
         chapter_range: "act_1..act_2",

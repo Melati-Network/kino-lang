@@ -21,20 +21,26 @@ from . import IngestManifest, IngestMode, SceneBeat
 
 
 _TENSION_KEYWORDS: dict[str, tuple[str, float]] = {
-    "padam": ("tense", 0.78),
-    "sirine": ("urgent", 0.85),
-    "awas": ("climax", 0.95),
-    "evakuasi": ("climax", 0.94),
+    "blackout": ("tense", 0.78),
+    "storm": ("tense", 0.76),
+    "siren": ("urgent", 0.85),
+    "warning": ("climax", 0.95),
+    "evacuate": ("climax", 0.94),
     "clash": ("climax", 0.96),
+    "battle": ("climax", 0.92),
+    "explosion": ("climax", 0.97),
+    "chase": ("action", 0.89),
     "sabetan": ("action", 0.90),
-    "perang": ("climax", 0.92),
-    "sumpah": ("dramatic", 0.86),
-    "menyembur": ("climax", 0.95),
-    "menenggelamkan": ("climax", 0.96),
-    "selamat": ("relief", 0.45),
+    "kepyak": ("action", 0.78),
+    "vow": ("dramatic", 0.86),
+    "erupt": ("climax", 0.95),
+    "flood": ("climax", 0.93),
+    "rescue": ("relief", 0.48),
+    "safe": ("relief", 0.45),
     "audit": ("analytical", 0.60),
-    "efisiensi": ("analytical", 0.55),
-    "kabut": ("mysterious", 0.55),
+    "efficiency": ("analytical", 0.55),
+    "turnaround": ("analytical", 0.55),
+    "mist": ("mysterious", 0.55),
 }
 
 

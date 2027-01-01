@@ -1,8 +1,8 @@
 import Bharatayuddha_Universe.*
-import state from "ep_001_pembuka.kino_state" as PrevState
+import state from "ep_001_opening.kino_state" as PrevState
 
 localization Global_Export {
-    source_transcript: "id",
+    source_transcript: "en",
     voice_mode: Dubbed("en-US", preserve_timbre: true),
     captions: BurnIn(lang: "en-US", style: "Cinema_Serif_Clean", safe_zone: Mobile_9x16),
     metadata_lang: "en-US"
@@ -13,8 +13,8 @@ master_targets DualRelease {
     mobile_short: Target(aspect: 9:16, res: 1080x1920, framing: DynamicSubjectTrack(lead_room: 0.15))
 }
 
-episode Clip_002_Sumpah_Bima (target_duration: 90s, fps: 24fps, color: ACEScg) requires continuity(PrevState) {
-    adapt_window Segment = PentasUtuh.slice(02h14m10s .. 02h16m05s) {
+episode Clip_002_Bimas_Vow (target_duration: 90s, fps: 24fps, color: ACEScg) requires continuity(PrevState) {
+    adapt_window Segment = MasterStage.slice(02h14m10s .. 02h16m05s) {
         compress_pacing: Tight_Cinema(target: 90s, keep_all_dialogue: true)
     }
 
@@ -35,5 +35,5 @@ episode Clip_002_Sumpah_Bima (target_duration: 90s, fps: 24fps, color: ACEScg) r
         shot OTS_Reply [9.0s .. 14.0s]: camera(85mm, f/2.0, rig: Shoulder_Sway(0.05));
     }
 
-    export state -> "ep_002_sumpah_bima.kino_state"
+    export state -> "ep_002_bimas_vow.kino_state"
 }

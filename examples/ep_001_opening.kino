@@ -1,7 +1,7 @@
 import Bharatayuddha_Universe.*
 
 localization Global_Export {
-    source_transcript: "id",
+    source_transcript: "en",
     voice_mode: Dubbed("en-US", preserve_timbre: true),
     captions: BurnIn(lang: "en-US", style: "Cinema_Serif_Clean", safe_zone: Mobile_9x16),
     metadata_lang: "en-US"
@@ -12,8 +12,8 @@ master_targets DualRelease {
     mobile_short: Target(aspect: 9:16, res: 1080x1920, framing: DynamicSubjectTrack(lead_room: 0.15))
 }
 
-episode Clip_001_Pembuka (target_duration: 90s, fps: 24fps, color: ACEScg) {
-    adapt_window Segment = PentasUtuh.slice(00h10m00s .. 00h12m05s) {
+episode Clip_001_Opening (target_duration: 90s, fps: 24fps, color: ACEScg) {
+    adapt_window Segment = MasterStage.slice(00h10m00s .. 00h12m05s) {
         compress_pacing: Tight_Cinema(target: 90s, keep_all_dialogue: true)
     }
 
@@ -31,5 +31,5 @@ episode Clip_001_Pembuka (target_duration: 90s, fps: 24fps, color: ACEScg) {
         shot OTS_Vow [16.0s .. 24.0s]: camera(85mm, f/2.0, rig: Shoulder_Sway(0.05));
     }
 
-    export state -> "ep_001_pembuka.kino_state"
+    export state -> "ep_001_opening.kino_state"
 }

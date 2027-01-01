@@ -1,0 +1,15 @@
+1
+00:00:00,000 --> 00:00:04,500
+Heavy storm tonight—the streetlamps around the bend just went into a total blackout!
+
+2
+00:00:08,000 --> 00:00:18,000
+Wait, hear those sirens from the bridge... the floodwater is rising fast over the curb!
+
+3
+00:00:22,000 --> 00:00:35,000
+Warning, step back! Everyone near the substation evacuate to higher ground immediately!
+
+4
+00:00:40,000 --> 00:00:52,000
+Rescue volunteers arrived with rubber boats and searchlights, and everyone made it out safe.

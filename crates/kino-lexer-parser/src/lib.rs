@@ -24,8 +24,8 @@ mod tests {
     #[test]
     fn parses_amateur_dramatize_example() {
         let src = r#"
-film "Kejadian_Malam_Itu" (format: 16:9, fps: 24fps, color: ACEScg) {
-    source Raw = ingest_video("rekaman_hp_kejadian.mp4") {
+film "Midnight_Storm_Footage" (format: 16:9, fps: 24fps, color: ACEScg) {
+    source Raw = ingest_video("phone_capture_night.mp4") {
         mode: Amateur_Footage,
         extract: [transcript_with_emotion, motion_beats, audio_stems]
     }
@@ -42,11 +42,11 @@ film "Kejadian_Malam_Itu" (format: 16:9, fps: 24fps, color: ACEScg) {
     }
 }
 "#;
-        let ast = parse_source("amatir.kino", src).expect("should parse amateur film");
+        let ast = parse_source("amateur.kino", src).expect("should parse amateur film");
         assert_eq!(ast.items.len(), 1);
         match &ast.items[0] {
             TopLevelItem::Film(film) => {
-                assert_eq!(film.title, "Kejadian_Malam_Itu");
+                assert_eq!(film.title, "Midnight_Storm_Footage");
                 assert_eq!(film.params.len(), 3);
                 assert_eq!(film.body.len(), 3);
             }
@@ -58,10 +58,10 @@ film "Kejadian_Malam_Itu" (format: 16:9, fps: 24fps, color: ACEScg) {
     fn parses_wayang_episode_with_continuity_and_localization() {
         let src = r#"
 import Bharatayuddha_Universe.*
-import state from "ep_045_gugurnya_sekutu.kino_state" as PrevState
+import state from "ep_045_fallen_ally.kino_state" as PrevState
 
 localization Global_Export {
-    source_transcript: "id",
+    source_transcript: "en",
     voice_mode: Dubbed("en-US", preserve_timbre: true),
     captions: BurnIn(lang: "en-US", style: "Cinema_Serif_Clean", safe_zone: Mobile_9x16),
     metadata_lang: "en-US"
@@ -73,7 +73,7 @@ master_targets DualRelease {
 }
 
 episode Clip_046 (target_duration: 90s, fps: 24fps) requires continuity(PrevState) {
-    adapt_window Segment = PentasUtuh.slice(02h14m10s .. 02h16m05s) {
+    adapt_window Segment = MasterStage.slice(02h14m10s .. 02h16m05s) {
         compress_pacing: Tight_Cinema(target: 90s, keep_all_dialogue: true)
     }
     sequence Duel_Coverage [0.0s .. 14.0s] {
@@ -81,7 +81,7 @@ episode Clip_046 (target_duration: 90s, fps: 24fps) requires continuity(PrevStat
         shot Hero_Low [4.0s .. 9.0s]: camera(50mm, f/1.8, rig: Dolly_In, height: 0.7m);
         shot OTS_Reply [9.0s .. 14.0s]: camera(85mm, f/2.0, rig: Shoulder_Sway(0.05));
     }
-    export state -> "ep_046_sumpah_bima.kino_state"
+    export state -> "ep_046_bimas_vow.kino_state"
 }
 "#;
         let ast = parse_source("ep_046.kino", src).expect("should parse wayang episode");

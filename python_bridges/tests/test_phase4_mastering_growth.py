@@ -37,7 +37,7 @@ from python_bridges.growth_agent import (  # noqa: E402
 def test_full_phase1_to_phase4_incremental_gpu_and_growth_pipeline(tmp_path: Path) -> None:
     # 1. Phase 1-3: Ingest folklore -> Director synthesize -> self-heal -> plan -> previz
     manifest = ingest_literary_text(
-        INPUTS / "cerita_rakyat_rawa_pening.md",
+        INPUTS / "folklore_rawa_pening.md",
         provenance="Public_Domain_Folklore",
         target_duration_s=80,
     )
@@ -99,7 +99,7 @@ def test_full_phase1_to_phase4_incremental_gpu_and_growth_pipeline(tmp_path: Pat
 
     # 5. Layer 6: Cultural Glossary + Safe-Zone 9:16 ASS/SRT Captions + Audio Compliance
     annotated, matched = annotate_with_glossary(
-        "Baru Klinting memasuki Desa Pathok menjelang lahirnya Rawa Pening."
+        "Baru Klinting enters Desa Pathok before the birth of Rawa Pening."
     )
     assert "Baru Klinting" in matched and "Rawa Pening" in matched
     assert "Lake of Clear Waters" in annotated
@@ -187,7 +187,7 @@ def test_neural_renderer_cli_build_command(tmp_path: Path) -> None:
         [
             KINO_BIN,
             "plan",
-            str(ROOT / "examples" / "ep_002_sumpah_bima.kino"),
+            str(ROOT / "examples" / "ep_002_bimas_vow.kino"),
             "--out",
             str(plan_path),
         ],
