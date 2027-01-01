@@ -18,6 +18,7 @@ fn workspace_root() -> PathBuf {
 fn all_example_kino_files_pass_check_json() {
     let examples = [
         "examples/canon_mahabharata.kino",
+        "examples/folklore_canon.kino",
         "examples/ep_001_opening.kino",
         "examples/ep_002_bimas_vow.kino",
         "examples/amateur_dramatize.kino",
@@ -41,6 +42,77 @@ fn all_example_kino_files_pass_check_json() {
         assert_eq!(parsed["status"], "OK", "Expected OK for {rel}");
         assert_eq!(parsed["error_count"], 0);
     }
+}
+
+#[test]
+fn strict_canon_flag_validates_cross_file_canon_and_entities() {
+    for rel in [
+        "examples/folklore_rawa_pening.kino",
+        "examples/ep_001_opening.kino",
+    ] {
+        let path = workspace_root().join(rel);
+        let output = Command::new(kino_bin())
+            .args([
+                "check",
+                path.to_str().unwrap(),
+                "--strict-canon",
+                "--format",
+                "json",
+            ])
+            .output()
+            .expect("run kino check --strict-canon");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success(),
+            "Example `{rel}` failed --strict-canon!\nstdout:\n{stdout}\nstderr:\n{stderr}"
+        );
+    }
+
+    let tmp = std::env::temp_dir().join("kino_cli_strict_canon_test");
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+    let canon_path = tmp.join("shared_canon.kino");
+    std::fs::write(
+        &canon_path,
+        r#"canon Shared { lock_entity: [Hero, Mentor] }"#,
+    )
+    .unwrap();
+    let bad_path = tmp.join("bad_entity.kino");
+    std::fs::write(
+        &bad_path,
+        r#"
+film "BadEntity" (format: 16:9, fps: 24fps) {
+    canon Assets from "shared_canon.kino" {
+        lock_entity: [Hero, GhostEntity]
+    }
+    sequence S [0.0s .. 5.0s] {
+        shot A [0.0s .. 5.0s]: camera(35mm, f/2.0);
+    }
+}
+"#,
+    )
+    .unwrap();
+
+    let bad_out = Command::new(kino_bin())
+        .args([
+            "check",
+            bad_path.to_str().unwrap(),
+            "--strict-canon",
+            "--format",
+            "json",
+        ])
+        .output()
+        .expect("run check on bad entity");
+    assert!(!bad_out.status.success(), "unknown canon entity must fail");
+    let bad_json: serde_json::Value =
+        serde_json::from_str(&String::from_utf8_lossy(&bad_out.stdout)).unwrap();
+    assert_eq!(
+        bad_json["diagnostics"][0]["error_code"],
+        "E_UNKNOWN_CANON_ENTITY"
+    );
+
+    let _ = std::fs::remove_dir_all(&tmp);
 }
 
 #[test]

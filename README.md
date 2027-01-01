@@ -62,10 +62,10 @@ Open `out/rawa_pening/previz/previz_player.html` in your browser to scrub animat
 
 ### Core Compiler CLI Examples
 ```bash
-# Validate a .kino script with structured JSON diagnostics
-./target/release/kino check examples/amateur_dramatize.kino --format json
+# Validate a .kino script with structured JSON diagnostics (and strict cross-file canon validation)
+./target/release/kino check examples/folklore_rawa_pening.kino --strict-canon --format json
 
-# Format canonically without altering plan_hash
+# Format canonically while preserving comments and keeping plan_hash unchanged
 ./target/release/kino fmt --write examples/ep_002_bimas_vow.kino
 
 # Compile into a deterministic Merkle-hashed RenderPlan
@@ -77,9 +77,13 @@ Open `out/rawa_pening/previz/previz_player.html` in your browser to scrub animat
 # Generate local headless previz (manifest + storyboard.svg + interactive 3D player)
 ./target/release/kino previz out/plan_v1.json --out out/previz
 
-# Execute incremental DAG build via Scale-to-Zero Worker + OpenUSD (.usda) backend
+# Execute incremental DAG build with pluggable backends: stub | ffmpeg | blender | fal | veo | runway
 python3 -m python_bridges.neural_renderer build \
-  --plan out/plan_v1.json --store .kino_cache --out-dir out/render --gpu-sku RTX_4090
+  --plan out/plan_v1.json --store .kino_cache --out-dir out/render --backend ffmpeg
+
+# Auto-ingest a raw .mp4 directly (no .srt needed: FFmpeg scene cuts + silence trimming)
+python3 -m python_bridges.director_agent --kino-bin ./target/release/kino \
+  auto_media --video raw_phone_clip.mp4 --name Raw_Short --out-dir out/raw_short
 
 # Verify strict lockstep & duplicate-publish protection before uploading
 ./target/release/kino verify-publish \
@@ -92,22 +96,26 @@ python3 -m python_bridges.neural_renderer build \
 
 ## Features Overview
 
-- **Core Rust Compiler (`crates/`)**:
-  - `kino-diagnostic` — Structured JSON diagnostics (`E_CONTINUITY_MISMATCH`, `E_INVALID_TIMELINE_RANGE`, `E_TIMELINE_OVERLAP`, `E_TIMELINE_GAP`, `E_INVALID_PHYSICAL_UNIT`, `E_FIDELITY_VIOLATION`, `E_LOCKSTEP_HASH_MISMATCH`, `E_DUPLICATE_PUBLISH`).
-  - `kino-lexer-parser` — Physical-unit lexer (`mm`, `cm`, `m`, `m/s`, `ms`, `s`, `fps`, `deg`, `K`, `EV`, `LUFS`, `dBTP`, `kHz`, `f/<n>`, timecodes, aspect ratios, resolutions) and flat arena AST parser.
-  - `kino-typecheck` — Mandatory physical unit checks, timeline solver, fidelity contracts, and cross-episode `StateSnapshot` continuity validation.
+- **Core Rust Compiler & Tooling (`crates/`)**:
+  - `kino-diagnostic` — Structured JSON diagnostics (`E_CONTINUITY_MISMATCH`, `E_INVALID_TIMELINE_RANGE`, `E_TIMELINE_OVERLAP`, `E_TIMELINE_GAP`, `E_INVALID_PHYSICAL_UNIT`, `E_FIDELITY_VIOLATION`, `E_MISSING_CANON_FILE`, `E_UNKNOWN_CANON_ENTITY`, `E_LOCKSTEP_HASH_MISMATCH`, `E_DUPLICATE_PUBLISH`).
+  - `kino-lexer-parser` — Physical-unit lexer (`mm`, `cm`, `m`, `m/s`, `ms`, `s`, `fps`, `deg`, `K`, `EV`, `LUFS`, `dBTP`, `kHz`, `f/<n>`, timecodes, aspect ratios, resolutions), comment capture (`//`, `/* */`), and flat arena AST parser.
+  - `kino-typecheck` — Mandatory physical unit checks, timeline solver, fidelity contracts, cross-file `canon` / `import` resolution & entity validation (`--strict-canon`), and cross-episode `StateSnapshot` continuity verification.
   - `kino-dag` — Deterministic SHA-256 content-addressed DAG IR (`render_plan.json`), Edit Ledger, and `diff_plans` cache-hit analyzer.
   - `kino-publish` — Strict lockstep hash verifier and duplicate-publish `ReleaseLedger`.
-  - `kino-fmt` — Idempotent canonical AST formatter preserving `plan_hash`.
+  - `kino-fmt` — Idempotent, comment-preserving canonical AST formatter that keeps `plan_hash` invariant.
   - `kino-previz` — Optics FOV math, `2.39:1` / `16:9` / `9:16` safe zones, SVG storyboard contact sheet, and interactive HTML5 3D wireframe previz player.
   - `kino-cli` — `kino` CLI (`check`, `plan`, `fmt`, `diff`, `previz`, `verify-publish`, `emit-state`).
+  - `kino-lsp` — Zero-extra-dependency Rust Language Server (`publishDiagnostics`, `formatting`, `completion`, `hover`) paired with the VS Code extension in `editors/vscode-kino/`.
 - **Python Bridges & Universal MCP Server (`python_bridges/`)**:
   - `mcp_server` — Zero-dependency MCP server (`stdio` + Streamable HTTP `/mcp` + OpenAPI 3.1.0 `/openapi.json`) exposing 11 tools, resources, and prompts.
-  - `ingest_engine` — Extractors for amateur SRT, stage/wayang marathons (+ HITL overrides), editorial news (`Editorial_FactLock`), folklore/literature (with provenance), and identity-stripped `pattern_only` viral pacing.
+  - `ingest_engine` — Extractors for raw `.mp4` auto-ingest (`ffprobe` + FFmpeg scene detection + `silencedetect` + optional local `whisper` CLI), amateur SRT, stage/wayang marathons (+ HITL overrides), editorial news (`Editorial_FactLock`), folklore/literature (with provenance), and identity-stripped `pattern_only` viral pacing.
   - `director_agent` — Multi-shot `.kino` synthesizer and autonomous multi-round `DiagnosticAutoHealer`.
   - `previz_engine` — Python wrapper around `kino previz` + optional FFmpeg animatic command builder.
-  - `neural_renderer` — SHA-256 `ContentAddressedStore`, `OpenUsdHybridBackend` (`.usda`), and `ScaleToZeroScheduler`.
+  - `neural_renderer` — SHA-256 `ContentAddressedStore`, `ScaleToZeroScheduler`, `OpenUsdHybridBackend` (`.usda`), and pluggable render backends (`FfmpegCinemaBackend` + `FfmpegFinisher` H.264/AAC `-14LUFS` + `.ass` burn-in, `BlenderHeadlessBackend`, and `CloudVideoApiBackend` for `fal`, `veo`, and `runway`).
   - `growth_agent` — Cultural glossary, safe-zone `.ass`/`.srt` captions, `-14LUFS`/`-1.0dBTP` compliance check, lockstep `release_queue.json`, and retention telemetry feedback loop.
+- **Editor Support & Multi-OS Releases**:
+  - `editors/vscode-kino/` — VS Code TextMate syntax grammar, language configuration, and `kino-lsp` settings.
+  - `.github/workflows/release.yml` — Automated prebuilt `kino` + `kino-lsp` binaries for Linux `x86_64`, macOS `arm64`/`x86_64`, and Windows `x86_64` with `SHA256SUMS.txt`.
 
 ---
 
@@ -119,9 +127,14 @@ kino-lang/
 ├── LICENSE
 ├── Cargo.toml
 ├── pyproject.toml
+├── .github/workflows/
+│   ├── ci.yml
+│   └── release.yml
 ├── docs/
 │   ├── TUTORIAL.md
 │   └── MCP_SETUP.md
+├── editors/
+│   └── vscode-kino/
 ├── skills/
 │   └── kino/SKILL.md
 ├── crates/
@@ -132,7 +145,8 @@ kino-lang/
 │   ├── kino-publish/
 │   ├── kino-fmt/
 │   ├── kino-previz/
-│   └── kino-cli/
+│   ├── kino-cli/
+│   └── kino-lsp/
 ├── python_bridges/
 │   ├── mcp_server/
 │   ├── ingest_engine/
@@ -143,6 +157,7 @@ kino-lang/
 │   └── tests/
 └── examples/
     ├── canon_mahabharata.kino
+    ├── folklore_canon.kino
     ├── ep_001_opening.kino
     ├── ep_001_opening.kino_state
     ├── ep_002_bimas_vow.kino

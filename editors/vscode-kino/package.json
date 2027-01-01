@@ -1,0 +1,50 @@
+{
+  "name": "kino-lang",
+  "displayName": "KINO Language Support",
+  "description": "Syntax highlighting, bracket matching, and language configuration for KINO (.kino) deterministic cinema scripts.",
+  "version": "0.3.0",
+  "publisher": "melati-network",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Melati-Network/kino-lang"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "kino",
+        "aliases": [
+          "KINO",
+          "kino"
+        ],
+        "extensions": [
+          ".kino"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "kino",
+        "scopeName": "source.kino",
+        "path": "./syntaxes/kino.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "KINO",
+      "properties": {
+        "kino.lsp.path": {
+          "type": "string",
+          "default": "kino-lsp",
+          "description": "Path to the kino-lsp binary for live diagnostics, formatting, completion, and hover."
+        }
+      }
+    }
+  }
+}

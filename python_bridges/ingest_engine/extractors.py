@@ -131,13 +131,30 @@ def ingest_amateur_video(
     transcript_path: str | Path | None = None,
     target_duration_s: int = 90,
     source_id: str = "Raw",
+    use_whisper: bool = False,
 ) -> IngestManifest:
-    """Ingest raw amateur footage + optional SRT transcript, trimming dead air into dramatic beats."""
+    """Ingest raw amateur footage + optional SRT transcript, trimming dead air into dramatic beats.
+
+    When `transcript_path` is omitted and `video_path` points to a real local media file with `ffmpeg`
+    on PATH, automatically runs FFmpeg visual scene-cut detection and `silencedetect` dead-air trimming.
+    """
     uri = str(video_path)
+    p = Path(video_path)
+    has_srt = transcript_path is not None and Path(transcript_path).exists()
+    if not has_srt and p.exists() and shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None:
+        from .media_ingest import ingest_media_auto
+
+        return ingest_media_auto(
+            p,
+            target_duration_s=target_duration_s,
+            source_id=source_id,
+            use_whisper=use_whisper,
+        )
+
     probed_ms = _probe_video_duration_ms(video_path)
     raw_entries: list[tuple[int, int, str]] = []
 
-    if transcript_path is not None and Path(transcript_path).exists():
+    if has_srt and transcript_path is not None:
         raw_entries = _parse_srt(Path(transcript_path).read_text(encoding="utf-8"))
 
     if not raw_entries:

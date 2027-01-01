@@ -11,8 +11,10 @@ use parser::Parser;
 /// Lex and parse a `.kino` source string into a flat arena `SceneAst`.
 pub fn parse_source(file: impl Into<String>, source: &str) -> Result<SceneAst, Vec<Diagnostic>> {
     let file_str = file.into();
-    let tokens = Lexer::new(file_str.clone(), source).tokenize()?;
-    Parser::new(file_str, tokens).parse()
+    let (tokens, comments) = Lexer::new(file_str.clone(), source).tokenize_with_comments()?;
+    let mut ast = Parser::new(file_str, tokens).parse()?;
+    ast.comments = comments;
+    Ok(ast)
 }
 
 #[cfg(test)]

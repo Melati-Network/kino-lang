@@ -38,6 +38,9 @@ enum Commands {
         /// Allow gaps between consecutive sibling shots inside a sequence.
         #[arg(long, default_value_t = false)]
         allow_shot_gaps: bool,
+        /// Fail with `E_MISSING_CANON_FILE` when referenced external canon files or imports are missing.
+        #[arg(long, default_value_t = false)]
+        strict_canon: bool,
     },
     /// Compile a `.kino` file into a deterministic, Merkle-hashed `render_plan.json`.
     Plan {
@@ -117,7 +120,8 @@ fn main() -> ExitCode {
             file,
             format,
             allow_shot_gaps,
-        } => cmd_check(&file, format, !allow_shot_gaps),
+            strict_canon,
+        } => cmd_check(&file, format, !allow_shot_gaps, strict_canon),
         Commands::Plan {
             file,
             out,
@@ -140,6 +144,7 @@ fn main() -> ExitCode {
 fn compile_file(
     file: &Path,
     strict_shot_gaps: bool,
+    strict_canon_files: bool,
 ) -> Result<CheckedModule, Vec<Diagnostic>> {
     let file_display = file.display().to_string();
     let source = std::fs::read_to_string(file).map_err(|err| {
@@ -157,6 +162,7 @@ fn compile_file(
         base_dir: file.parent().map(Path::to_path_buf),
         prev_state_override: None,
         strict_shot_gaps,
+        strict_canon_files,
     };
     if opts
         .base_dir
@@ -194,9 +200,14 @@ fn emit_report(report: &DiagnosticReport, format: OutputFormat) {
     }
 }
 
-fn cmd_check(file: &Path, format: OutputFormat, strict_shot_gaps: bool) -> ExitCode {
+fn cmd_check(
+    file: &Path,
+    format: OutputFormat,
+    strict_shot_gaps: bool,
+    strict_canon_files: bool,
+) -> ExitCode {
     let file_display = file.display().to_string();
-    match compile_file(file, strict_shot_gaps) {
+    match compile_file(file, strict_shot_gaps, strict_canon_files) {
         Ok(_) => {
             emit_report(&DiagnosticReport::ok(file_display), format);
             ExitCode::SUCCESS
@@ -210,7 +221,7 @@ fn cmd_check(file: &Path, format: OutputFormat, strict_shot_gaps: bool) -> ExitC
 
 fn cmd_plan(file: &Path, out: &Path, emit_state: bool, format: OutputFormat) -> ExitCode {
     let file_display = file.display().to_string();
-    let checked = match compile_file(file, true) {
+    let checked = match compile_file(file, true, false) {
         Ok(m) => m,
         Err(diags) => {
             emit_report(&DiagnosticReport::from_diagnostics(file_display, diags), format);
@@ -372,7 +383,7 @@ fn cmd_previz(input: &Path, out_dir: &Path, format: OutputFormat) -> ExitCode {
             }
         }
     } else {
-        match compile_file(input, true) {
+        match compile_file(input, true, false) {
             Ok(checked) => build_render_plan(&checked),
             Err(diags) => {
                 emit_report(
@@ -422,7 +433,7 @@ fn cmd_previz(input: &Path, out_dir: &Path, format: OutputFormat) -> ExitCode {
 }
 
 fn cmd_emit_state(file: &Path, explicit_out: Option<&Path>) -> ExitCode {
-    let checked = match compile_file(file, true) {
+    let checked = match compile_file(file, true, false) {
         Ok(m) => m,
         Err(diags) => {
             emit_report(

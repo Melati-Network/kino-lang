@@ -1,0 +1,108 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "KINO",
+  "scopeName": "source.kino",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#keywords" },
+    { "include": "#literals" },
+    { "include": "#constants" },
+    { "include": "#calls" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.kino",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.kino",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.kino",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.kino",
+          "match": "\\\\[\"\\\\ntr]"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.kino",
+          "match": "\\b(film|episode|sequence|shot|canon|localization|master_targets|source|dramaturgy|adapt_window|state|transition|export|import|from|as|to|reason|requires|continuity)\\b"
+        }
+      ]
+    },
+    "literals": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.kino",
+          "match": "\\b(true|false)\\b"
+        },
+        {
+          "name": "constant.numeric.aperture.kino",
+          "match": "\\bf/\\d+(?:\\.\\d+)?\\b"
+        },
+        {
+          "name": "constant.numeric.timecode.kino",
+          "match": "\\b\\d+h(?:\\d+m)?(?:\\d+s)?\\b"
+        },
+        {
+          "name": "constant.numeric.aspect.kino",
+          "match": "\\b\\d+(?:\\.\\d+)?:\\d+(?:\\.\\d+)?\\b"
+        },
+        {
+          "name": "constant.numeric.resolution.kino",
+          "match": "\\b\\d+x\\d+\\b"
+        },
+        {
+          "name": "constant.numeric.physical.kino",
+          "match": "[+-]?\\d+(?:\\.\\d+)?(?:m/s|mm|cm|m|ms|s|fps|deg|K|EV|LUFS|dBTP|kHz|Hz)\\b"
+        },
+        {
+          "name": "constant.numeric.kino",
+          "match": "[+-]?\\d+(?:\\.\\d+)?\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "support.constant.kino",
+          "match": "\\b(ACEScg|Editorial_FactLock|Strict_Doc|Stylized_Cinema|Cinema_Reinvent|Folklore_Reimagine|Amateur_Footage|Wayang_Marathon_Slice|Public_Domain_Folklore|Dark_Myth_Gritty_Fantasy|Hollywood_LiveAction|Mobile_9x16|strict)\\b"
+        },
+        {
+          "name": "support.type.rig.kino",
+          "match": "\\b(Crane_Slow|Crane_Down|Dolly_In|Dolly_Out|Shoulder_Sway|SlowPushIn|Slider_Horizontal|Macro_Scan|Orbit|Handheld)\\b"
+        }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        {
+          "name": "entity.name.function.kino",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.kino",
+          "match": "(\\.\\.|->|=|:|\\*)"
+        }
+      ]
+    }
+  }
+}

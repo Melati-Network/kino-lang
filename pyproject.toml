@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kino-lang"
-version = "0.2.0"
+version = "0.3.0"
 description = "KINO: Deterministic cinematic programming language, autonomous Rust compiler, 3D previz, and universal MCP server for AI agents."
 readme = "README.md"
 license = { text = "MIT" }
@@ -25,3 +25,6 @@ kino-worker = "python_bridges.neural_renderer.__main__:main"
 [tool.setuptools.packages.find]
 include = ["python_bridges*"]
 exclude = ["python_bridges.tests*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

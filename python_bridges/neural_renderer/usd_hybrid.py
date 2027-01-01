@@ -75,6 +75,8 @@ class OpenUsdHybridBackend:
     - `encode_target` -> target container payload bound to `plan_hash` & `target_hash`
     """
 
+    backend_name: str = "stub"
+
     def __init__(self, out_dir: str | Path, color_space: str = "ACEScg") -> None:
         self.out_dir = Path(out_dir)
         self.out_dir.mkdir(parents=True, exist_ok=True)

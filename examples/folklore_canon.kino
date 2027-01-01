@@ -1,0 +1,8 @@
+// Canon Identity Vault for Indonesian Folklore Adaptation
+canon Folklore_Rawa_Pening {
+    style_family: Dark_Myth_Gritty_Fantasy,
+    color_pipeline: ACEScg,
+    lock_entity: [BaruKlinting, DesaPathok, NyaiLatung],
+    default_loudness: -14LUFS,
+    default_true_peak: -1.0dBTP
+}

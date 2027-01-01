@@ -31,6 +31,7 @@ from python_bridges.ingest_engine import (
 from python_bridges.neural_renderer import (
     ContentAddressedStore,
     ScaleToZeroScheduler,
+    create_render_backend,
     load_render_plan,
 )
 from python_bridges.previz_engine import generate_previz
@@ -281,7 +282,8 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "project_name": {"type": "string", "description": "Project or episode name (identifier-friendly)."},
                 "content": {"type": "string", "description": "Inline markdown, SRT transcript, stage transcript, or JSON array of pattern beats."},
                 "input_path": {"type": "string", "description": "Optional path to source text/markdown/SRT/transcript file."},
-                "video_uri": {"type": "string", "description": "Optional video filename/URI for `amateur` or `wayang` modes."},
+                "video_uri": {"type": "string", "description": "Path or URI to raw video file. For `amateur` mode with a real local `.mp4` and no `content`/`input_path`, KINO automatically runs FFmpeg scene-cut and silence dead-air trimming (no SRT required)."},
+                "use_whisper": {"type": "boolean", "default": False, "description": "Optional local `whisper` CLI hook when auto-ingesting raw media in `amateur` mode."},
                 "images": {"type": "array", "items": {"type": "string"}, "description": "Optional supporting image paths/names for `editorial` mode."},
                 "provenance": {"type": "string", "default": "Public_Domain_Folklore"},
                 "target_duration_s": {"type": "integer", "minimum": 10, "maximum": 600, "default": 60},
@@ -299,7 +301,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     },
     {
         "name": "kino_build",
-        "description": "Execute a compiled RenderPlan (or inline `.kino` source) through KINO's Phase 4 Scale-to-Zero GPU Worker, SHA-256 Content-Addressed Artifact Store, and OpenUSD (`.usda`) Hybrid Backend.",
+        "description": "Execute a compiled RenderPlan (or inline `.kino` source) through KINO's Scale-to-Zero Worker, SHA-256 Content-Addressed Store, OpenUSD (`.usda`), and pluggable render backends (`stub`, `ffmpeg` real MP4, `blender` script/render, `fal`, `veo`, `runway`).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -308,6 +310,15 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "store_dir": {"type": "string", "description": "Content-addressed cache directory."},
                 "out_dir": {"type": "string", "description": "Output directory for target artifacts and lockstep manifests."},
                 "gpu_sku": {"type": "string", "enum": ["RTX_4090", "A6000", "L40S"], "default": "RTX_4090"},
+                "backend": {
+                    "type": "string",
+                    "enum": ["stub", "ffmpeg", "blender", "fal", "veo", "runway"],
+                    "default": "stub",
+                    "description": "Render backend: `stub` (fast DAG/USD), `ffmpeg` (playable H.264/AAC -14LUFS MP4), `blender` (OpenUSD->Blender script/render), or cloud video APIs (`fal`, `veo`, `runway`).",
+                },
+                "captions_ass": {"type": "string", "description": "Optional `.ass` caption file to burn into FFmpeg/cloud masters."},
+                "keyframes": {"type": "array", "items": {"type": "string"}, "description": "Optional keyframe image paths per shot for `ffmpeg` backend."},
+                "dry_run": {"type": "boolean", "default": False, "description": "Generate scripts/payloads without invoking Blender or cloud video APIs."},
             },
             "additionalProperties": False,
         },
@@ -542,6 +553,7 @@ class KinoToolchain:
         source = args.get("source")
         file_path = args.get("file_path")
         allow_gaps = bool(args.get("allow_shot_gaps", False))
+        strict_canon = bool(args.get("strict_canon", False))
         prev_state = args.get("prev_state_json")
         if source is not None:
             with tempfile.TemporaryDirectory(prefix="kino_check_") as td:
@@ -549,6 +561,8 @@ class KinoToolchain:
                 cmd = ["check", str(path), "--format", "json"]
                 if allow_gaps:
                     cmd.append("--allow-shot-gaps")
+                if strict_canon:
+                    cmd.append("--strict-canon")
                 proc = self._run_kino(cmd)
                 return _parse_json_stdout(proc.stdout, proc.stderr, proc.returncode)
         if not file_path:
@@ -556,6 +570,8 @@ class KinoToolchain:
         cmd = ["check", str(file_path), "--format", "json"]
         if allow_gaps:
             cmd.append("--allow-shot-gaps")
+        if strict_canon:
+            cmd.append("--strict-canon")
         proc = self._run_kino(cmd)
         return _parse_json_stdout(proc.stdout, proc.stderr, proc.returncode)
 
@@ -732,7 +748,12 @@ class KinoToolchain:
                     raise ValueError("`editorial` mode requires `content` or `input_path`.")
                 manifest = ingest_editorial_article(resolved_input, image_paths=images, target_duration_s=target_dur)
             elif mode == "amateur":
-                manifest = ingest_amateur_video(video_uri, transcript_path=resolved_input, target_duration_s=target_dur)
+                manifest = ingest_amateur_video(
+                    video_uri,
+                    transcript_path=resolved_input,
+                    target_duration_s=target_dur,
+                    use_whisper=bool(args.get("use_whisper", False)),
+                )
             elif mode == "wayang":
                 if not resolved_input:
                     raise ValueError("`wayang` mode requires `content` or `input_path`.")
@@ -778,6 +799,7 @@ class KinoToolchain:
             "kino_source": res.kino_path.read_text(encoding="utf-8"),
             "plan_path": str(res.plan_path),
             "state_path": str(res.state_path) if res.state_path else None,
+            "ingest_metadata": manifest.metadata,
             "previz": {
                 "shots": res.previz.shots,
                 "targets": res.previz.targets,
@@ -796,6 +818,10 @@ class KinoToolchain:
         plan_path = args.get("plan_path")
         source = args.get("source")
         gpu_sku = str(args.get("gpu_sku") or "RTX_4090")
+        backend_name = str(args.get("backend") or "stub")
+        captions_ass = args.get("captions_ass")
+        keyframes = list(args.get("keyframes") or [])
+        dry_run = bool(args.get("dry_run", False))
         store_dir = Path(args["store_dir"]) if args.get("store_dir") else (self.workspace_root / ".kino_cache")
         out_dir = Path(args["out_dir"]) if args.get("out_dir") else (self.out_root / "builds")
 
@@ -810,8 +836,16 @@ class KinoToolchain:
             raise ValueError("Provide either `plan_path` or `source`.")
 
         store = ContentAddressedStore(store_dir)
+        backend = create_render_backend(
+            backend_name,
+            out_dir=out_dir,
+            color_space=str(plan.get("color_space", "ACEScg")),
+            captions_ass=captions_ass,
+            keyframes=keyframes,
+            dry_run=dry_run,
+        )
         scheduler = ScaleToZeroScheduler(store=store, gpu_sku=gpu_sku)
-        result = scheduler.execute_plan(plan, out_dir=out_dir)
+        result = scheduler.execute_plan(plan, out_dir=out_dir, backend=backend)
         return json.loads(result.to_json())
 
     def _tool_verify_publish(self, args: dict[str, Any]) -> dict[str, Any]:
